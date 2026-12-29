@@ -1,0 +1,150 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>สรุปงานแจ้งซ่อม</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Tahoma, Arial, sans-serif; background: #eef2f9; color: #1f2937; }
+    header {
+      background: linear-gradient(135deg, #173b70, #1769aa 60%, #2bb3c0);
+      color: #fff; padding: 26px 32px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 24px; }
+    header p { margin: 4px 0 0; opacity: .85; font-size: 14px; }
+    .btns a {
+      display: inline-block; margin-left: 8px; padding: 9px 16px; border-radius: 8px;
+      background: rgba(255,255,255,.18); color: #fff; text-decoration: none; font-weight: 600; font-size: 14px;
+    }
+    .btns a:hover { background: rgba(255,255,255,.3); }
+    main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+    .error { background: #fdecec; color: #9b2525; padding: 16px 20px; border-radius: 12px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .kpi {
+      background: #fff; border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(20,40,80,.07);
+      border-top: 4px solid var(--c);
+    }
+    .kpi .label { color: #64748b; font-size: 13px; font-weight: 600; }
+    .kpi .value { font-size: 34px; font-weight: 800; color: var(--c); margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .card { background: #fff; border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(20,40,80,.07); }
+    .card h2 { margin: 0 0 12px; font-size: 16px; color: #173b70; }
+    .chart-box { position: relative; height: 240px; }
+    .wide { grid-column: 1 / -1; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; color: #64748b; font-size: 12px; text-transform: uppercase; padding: 8px 10px; border-bottom: 2px solid #e5eaf3; }
+    td { padding: 10px; border-bottom: 1px solid #eef2f9; }
+    .table-wrap { overflow-x: auto; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .s-Received, .sg-received { background: #fff4d6; color: #9a6a00; }
+    .s-Completed, .s-Closed, .sg-done { background: #e2f6e9; color: #176b35; }
+    .s-Cancelled, .sg-cancelled { background: #eceff3; color: #5b6676; }
+    .s-other, .sg-progress { background: #dbeafe; color: #1d4ed8; }
+    .p-Normal { background: #e2f6e9; color: #176b35; }
+    .p-Urgent { background: #ffe9cc; color: #b45309; }
+    .p-Critical { background: #fde0e0; color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>📊 สรุปงานแจ้งซ่อม IT</h1>
+      <p>ภาพรวมการแจ้งซ่อมทั้งหมดจาก Google Sheet · เวลาปัจจุบัน <b id="clock"></b> · รีเฟรชอัตโนมัติทุก 60 วินาที</p>
+    </div>
+    <div class="btns">
+      {% if user %}<span style="margin-left:8px;opacity:.9">👤 {{ user.name }} ({{ 'admin' if user.role == 'admin' else 'user' }})</span>{% endif %}
+      <a href="{{ url_for('home') }}">+ แจ้งซ่อมใหม่</a>
+      {% if user and user.role == 'admin' %}
+        <a href="{{ url_for('admin_panel') }}">🛠️ จัดการงาน (Admin)</a>
+      {% else %}
+        <a href="{{ url_for('admin_login') }}">🔐 แอดมิน</a>
+      {% endif %}
+      {% if user %}<a href="{{ url_for('logout') }}">ออกจากระบบ</a>{% else %}<a href="{{ url_for('login') }}">เข้าสู่ระบบ</a>{% endif %}
+      <a href="{{ url_for('dashboard') }}">⟳ รีเฟรช</a>
+    </div>
+  </header>
+
+  <main>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="error" style="margin-bottom:16px">{{ message }}</div>{% endfor %}{% endwith %}
+  {% if error %}
+    <div class="error">{{ error }}</div>
+  {% else %}
+    <section class="card" style="margin-bottom:20px">
+      <h2>🕒 งานที่แจ้งล่าสุด</h2>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>วันที่แจ้ง</th><th>เลขที่งาน</th><th>ผู้แจ้ง</th><th>แผนก</th><th>อุปกรณ์</th><th>อาการ</th><th>ด่วน</th><th>สถานะ</th></tr></thead>
+        <tbody>
+        {% for t in recent %}
+          <tr>
+            <td>{{ t.reportedAt }}</td>
+            <td>{{ t.ticketNo }}</td>
+            <td>{{ t.requesterName }}</td>
+            <td>{{ t.department or '-' }}</td>
+            <td>{{ t.device }}</td>
+            <td>{{ t.problem }}</td>
+            <td><span class="badge p-{{ t.priority }}">{{ t.priority }}</span></td>
+            <td><span class="badge sg-{{ t.statusGroup }}">{{ t.status }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" style="text-align:center;color:#94a3b8">ยังไม่มีรายการ</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+
+    <section class="kpis">
+      <div class="kpi" style="--c:#1769aa"><div class="label">งานทั้งหมด</div><div class="value">{{ data.kpi.total }}</div></div>
+      <div class="kpi" style="--c:#d99a00"><div class="label">รอรับเรื่อง</div><div class="value">{{ data.kpi.received }}</div></div>
+      <div class="kpi" style="--c:#2563eb"><div class="label">กำลังดำเนินการ</div><div class="value">{{ data.kpi.progress }}</div></div>
+      <div class="kpi" style="--c:#16a34a"><div class="label">เสร็จสิ้น</div><div class="value">{{ data.kpi.done }}</div></div>
+      <div class="kpi" style="--c:#dc2626"><div class="label">เร่งด่วน</div><div class="value">{{ data.kpi.urgent }}</div></div>
+      <div class="kpi" style="--c:#7c3aed"><div class="label">อัตราสำเร็จ</div><div class="value">{{ data.kpi.rate }}%</div></div>
+    </section>
+
+    <section class="grid">
+      <div class="card"><h2>สถานะงาน</h2><div class="chart-box"><canvas id="cStatus"></canvas></div></div>
+      <div class="card"><h2>ความเร่งด่วน</h2><div class="chart-box"><canvas id="cPriority"></canvas></div></div>
+      <div class="card"><h2>อุปกรณ์ที่เสียบ่อย</h2><div class="chart-box"><canvas id="cDevice"></canvas></div></div>
+      <div class="card"><h2>แผนกที่แจ้งซ่อม</h2><div class="chart-box"><canvas id="cDept"></canvas></div></div>
+      <div class="card wide"><h2>แนวโน้มการแจ้งซ่อม 14 วันล่าสุด</h2><div class="chart-box"><canvas id="cTrend"></canvas></div></div>
+    </section>
+
+    <script>
+      const D = {{ data | tojson }};
+      const palette = ['#1769aa','#2bb3c0','#f59e0b','#16a34a','#dc2626','#7c3aed','#ec4899','#64748b'];
+      const doughnut = (id, src) => new Chart(document.getElementById(id), {
+        type: 'doughnut',
+        data: { labels: src.labels, datasets: [{ data: src.values, backgroundColor: palette, borderWidth: 2 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'right' } }, cutout: '58%' }
+      });
+      const bars = (id, src, color) => new Chart(document.getElementById(id), {
+        type: 'bar',
+        data: { labels: src.labels, datasets: [{ data: src.values, backgroundColor: color, borderRadius: 6 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+                   scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+      doughnut('cStatus', D.status);
+      doughnut('cPriority', D.priority);
+      bars('cDevice', D.device, '#1769aa');
+      bars('cDept', D.department, '#2bb3c0');
+      new Chart(document.getElementById('cTrend'), {
+        type: 'line',
+        data: { labels: D.trend.labels, datasets: [{ data: D.trend.values, borderColor: '#1769aa',
+                backgroundColor: 'rgba(23,105,170,.15)', fill: true, tension: .35, pointRadius: 4 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+                   scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+    </script>
+  {% endif %}
+  </main>
+<script>
+  const tick = () => { document.getElementById("clock").textContent = new Date().toLocaleString("th-TH", {dateStyle:"short", timeStyle:"medium", hour12:false}); };
+  tick(); setInterval(tick, 1000); setTimeout(() => location.reload(), 60000);
+</script>
+</body>
+</html>

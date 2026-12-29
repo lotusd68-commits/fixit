@@ -1,0 +1,15 @@
+# Python virtual environment & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Secrets & environment variables (ห้ามขึ้น Git)
+.env
+
+# Local backups (มี .env และข้อมูลจริงจาก Google Sheet)
+backups/
+
+# OS files
+.DS_Store
+Thumbs.db
