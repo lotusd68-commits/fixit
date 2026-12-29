@@ -16,6 +16,7 @@
         <span class="brand-mark">IT</span>
         <span class="brand-text">ระบบแจ้งซ่อมอุปกรณ์</span>
       </a>
+      {% if request.endpoint != 'public.login' %}
       <nav class="nav-links">
         <a href="{{ url_for('public.repair') }}" class="nav-link {{ 'active' if request.endpoint == 'public.repair' }}">แจ้งซ่อม</a>
         <a href="{{ url_for('public.track') }}" class="nav-link {{ 'active' if request.endpoint == 'public.track' }}">ติดตามสถานะ</a>
@@ -25,6 +26,7 @@
           <a href="{{ url_for('public.login') }}" class="btn btn-sm btn-soft">เข้าสู่ระบบ</a>
         {% endif %}
       </nav>
+      {% endif %}
     </div>
   </header>
 
