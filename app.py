@@ -17,6 +17,27 @@ logging.basicConfig(
 )
 
 
+# Explicit template manifest so serverless file tracers bundle every template
+TEMPLATE_MANIFEST = (
+    "base_public.html",
+    "base_admin.html",
+    "public_home.html",
+    "public_track.html",
+    "public_login.html",
+    "admin_dashboard.html",
+    "admin_tickets.html",
+    "admin_maintenance.html",
+    "admin_assets.html",
+    "admin_asset_detail.html",
+    "admin_reports.html",
+    "admin_users.html",
+    "admin_account.html",
+    "error_403.html",
+    "error_404.html",
+    "error_500.html",
+)
+
+
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(
         __name__,
@@ -47,16 +68,16 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.errorhandler(403)
     def forbidden(err):
-        return render_template("errors/403.html", message=getattr(err, "description", "")), 403
+        return render_template("error_403.html", message=getattr(err, "description", "")), 403
 
     @app.errorhandler(404)
     def not_found(_err):
-        return render_template("errors/404.html"), 404
+        return render_template("error_404.html"), 404
 
     @app.errorhandler(500)
     def server_error(err):
         app.logger.exception("Unhandled 500 error on %s: %s", request.path, err)
-        return render_template("errors/500.html"), 500
+        return render_template("error_500.html"), 500
 
     @app.cli.command("reset-admin")
     @click.option("--password", default=None, help="New admin password (defaults to ADMIN_PASSWORD in .env)")

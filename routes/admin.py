@@ -79,7 +79,7 @@ def dashboard():
     data = get_dashboard_data()
     pm_cal = get_pm_calendar_data()
     return render_template(
-        "admin/dashboard.html",
+        "admin_dashboard.html",
         active_nav="dashboard",
         data=data,
         overdue_pms=pm_cal["global_overdue"],
@@ -118,7 +118,7 @@ def tickets():
         per_page=current_app.config["TICKETS_PER_PAGE"],
     )
     return render_template(
-        "admin/tickets.html",
+        "admin_tickets.html",
         active_nav="tickets",
         result=result,
         filters={
@@ -235,7 +235,7 @@ def maintenance():
 
     cal_data = get_pm_calendar_data(year=year, month=month, status_filter=status_filter)
     return render_template(
-        "admin/maintenance.html",
+        "admin_maintenance.html",
         active_nav="maintenance",
         cal=cal_data,
         status_filter=status_filter,
@@ -308,7 +308,7 @@ def assets():
         per_page=current_app.config["ASSETS_PER_PAGE"],
     )
     return render_template(
-        "admin/assets.html",
+        "admin_assets.html",
         active_nav="assets",
         result=result,
         filters={"q": search, "department": department, "status": status, "category": category},
@@ -322,7 +322,7 @@ def asset_detail(asset_id: int):
     if not detail:
         abort(404)
     return render_template(
-        "admin/asset_detail.html",
+        "admin_asset_detail.html",
         active_nav="assets",
         detail=detail,
         technicians=list_technician_names(),
@@ -363,7 +363,7 @@ def reports():
     date_to = request.args.get("date_to", "").strip()
     report = build_report(report_type, date_from=date_from, date_to=date_to)
     return render_template(
-        "admin/reports.html",
+        "admin_reports.html",
         active_nav="reports",
         catalog=REPORT_CATALOG,
         report=report,
@@ -394,7 +394,7 @@ def export_report_csv():
 @admin_bp.route("/users")
 @admin_role_required
 def users():
-    return render_template("admin/users.html", active_nav="users", user_list=list_users())
+    return render_template("admin_users.html", active_nav="users", user_list=list_users())
 
 
 @admin_bp.route("/users/create", methods=["POST"])
@@ -463,4 +463,4 @@ def account():
             flash(msg, "success")
             return redirect(url_for("admin.account"))
         flash(msg, "error")
-    return render_template("admin/account.html", active_nav="account")
+    return render_template("admin_account.html", active_nav="account")

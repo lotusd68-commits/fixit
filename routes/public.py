@@ -39,7 +39,7 @@ def home():
 
     created_ticket_no = (request.args.get("created") or "").strip()
     return render_template(
-        "public/home.html",
+        "public_home.html",
         priorities=PRIORITIES,
         created_ticket_no=created_ticket_no,
         asset_options=list_all_asset_options(),
@@ -58,7 +58,7 @@ def track():
         allowed, retry_after = rate_limiter.is_allowed(f"track:{ip}", max_requests=30, window_seconds=300)
         if not allowed:
             flash(f"ค้นหาถี่เกินไป กรุณารออีก {retry_after} วินาที", "error")
-            return render_template("public/track.html", query_no=query_no, ticket=None, logs=[], searched=False), 429
+            return render_template("public_track.html", query_no=query_no, ticket=None, logs=[], searched=False), 429
 
         searched = True
         ticket = get_ticket_by_no(query_no)
@@ -76,7 +76,7 @@ def track():
             current_step_idx = 2  # Active in-progress branch
 
     return render_template(
-        "public/track.html",
+        "public_track.html",
         query_no=query_no,
         ticket=ticket,
         logs=logs,
@@ -99,7 +99,7 @@ def login():
         allowed, retry_after = rate_limiter.check_count(rate_key, max_requests=5, window_seconds=300)
         if not allowed:
             flash(f"เข้าสู่ระบบผิดพลาดหลายครั้งเกินไป กรุณารออีก {retry_after} วินาที", "error")
-            return render_template("public/login.html", next_url=next_url), 429
+            return render_template("public_login.html", next_url=next_url), 429
 
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
@@ -131,7 +131,7 @@ def login():
         rate_limiter.record_only(rate_key, window_seconds=300)
         flash("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "error")
 
-    return render_template("public/login.html", next_url=next_url)
+    return render_template("public_login.html", next_url=next_url)
 
 
 @public_bp.route("/logout", methods=["POST"])
