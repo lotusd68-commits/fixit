@@ -4,103 +4,58 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>จัดการงานแจ้งซ่อม (Admin)</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Segoe UI", Tahoma, Arial, sans-serif; background: #eef2f9; color: #1f2937; }
-    header {
-      background: linear-gradient(135deg, #0f172a, #1e293b 55%, #173b70);
-      color: #fff; padding: 24px 32px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-    }
-    header h1 { margin: 0; font-size: 24px; }
-    header p { margin: 4px 0 0; opacity: .85; font-size: 14px; }
-    .btns { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .btns a {
-      display: inline-block; padding: 9px 15px; border-radius: 8px;
-      background: rgba(255,255,255,.15); color: #fff; text-decoration: none; font-weight: 600; font-size: 14px;
-    }
-    .btns a:hover { background: rgba(255,255,255,.28); }
-    main { max-width: 1380px; margin: 0 auto; padding: 24px 16px 48px; }
-    .message { padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; font-weight: 600; font-size: 14px; }
-    .success { background: #e2f6e9; color: #176b35; }
-    .error { background: #fdecec; color: #9b2525; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 20px; }
-    .kpi { background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 4px 14px rgba(20,40,80,.07); border-top: 4px solid var(--c); }
-    .kpi .label { color: #64748b; font-size: 13px; font-weight: 600; }
-    .kpi .value { font-size: 30px; font-weight: 800; color: var(--c); margin-top: 4px; }
-    .card { background: #fff; border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(20,40,80,.07); }
-    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
-    .toolbar input, .toolbar select {
-      padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 14px;
-    }
-    .toolbar input { flex: 1; min-width: 220px; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th { text-align: left; color: #64748b; font-size: 12px; padding: 10px 8px; border-bottom: 2px solid #e5eaf3; white-space: nowrap; }
-    td { padding: 10px 8px; border-bottom: 1px solid #eef2f9; vertical-align: top; }
-    .meta { color: #64748b; font-size: 12px; margin-top: 2px; }
-    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-    .sg-received { background: #fff4d6; color: #9a6a00; }
-    .sg-progress { background: #dbeafe; color: #1d4ed8; }
-    .sg-done { background: #e2f6e9; color: #176b35; }
-    .sg-cancelled { background: #eceff3; color: #5b6676; }
-    .p-Normal { background: #e2f6e9; color: #176b35; }
-    .p-Urgent { background: #ffe9cc; color: #b45309; }
-    .p-Critical { background: #fde0e0; color: #b91c1c; }
-    .upd-form { display: flex; flex-wrap: wrap; gap: 6px; min-width: 270px; }
-    .upd-form select, .upd-form input {
-      padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 13px;
-    }
-    .upd-form input[name="technician"] { width: 110px; }
-    .upd-form input[name="note"] { width: 140px; }
-    .upd-form button {
-      border: 0; border-radius: 6px; padding: 6px 12px; background: #1769aa; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
-    }
-    .upd-form button:hover { background: #12568e; }
-  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}">
 </head>
-<body>
-  <header>
-    <div>
-      <h1>🛠️ จัดการงานแจ้งซ่อม (Admin)</h1>
-      <p>ผู้ดูแลระบบ: <b>{{ user.name }}</b> ({{ user.username }})</p>
-    </div>
-    <div class="btns">
-      <a href="{{ url_for('dashboard') }}">📊 สรุปงาน (Dashboard)</a>
-      <a href="{{ url_for('home') }}">+ แจ้งซ่อมใหม่</a>
-      <a href="{{ url_for('admin_panel') }}">⟳ รีเฟรช</a>
-      <a href="{{ url_for('logout') }}">ออกจากระบบ</a>
-    </div>
-  </header>
+<body class="lg-dark">
+  <div class="lg-orbs"><span></span><span></span><span></span></div>
 
-  <main>
+  <div class="nav-wrap">
+    <header class="glass-header">
+      <div class="brand">
+        <h1>🛠️ จัดการงานแจ้งซ่อม (Admin)</h1>
+        <p>
+          <span>ผู้ดูแลระบบ: <b>{{ user.name }}</b> ({{ user.username }})</span>
+          <span class="role-tag admin">ADMIN</span>
+        </p>
+      </div>
+      <nav class="nav-actions">
+        <a href="{{ url_for('dashboard') }}" class="lg-btn">📊 สรุปงาน (Dashboard)</a>
+        <a href="{{ url_for('home') }}" class="lg-btn lg-btn-primary">+ แจ้งซ่อมใหม่</a>
+        <a href="{{ url_for('admin_panel') }}" class="lg-btn">⟳ รีเฟรช</a>
+        <a href="{{ url_for('logout') }}" class="lg-btn lg-btn-danger">ออกจากระบบ</a>
+      </nav>
+    </header>
+  </div>
+
+  <main class="page-main">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
-        <div class="message {{ category }}">{{ message }}</div>
+        <div class="lg-alert {{ category }}">{{ message }}</div>
       {% endfor %}
     {% endwith %}
 
     {% if error %}
-      <div class="message error">{{ error }}</div>
+      <div class="lg-alert error">{{ error }}</div>
     {% else %}
-      <section class="kpis">
-        <div class="kpi" style="--c:#0f172a"><div class="label">งานทั้งหมด</div><div class="value">{{ kpi.total }}</div></div>
-        <div class="kpi" style="--c:#d99a00"><div class="label">รอรับเรื่อง / แจ้งซ่อม</div><div class="value">{{ kpi.received }}</div></div>
-        <div class="kpi" style="--c:#2563eb"><div class="label">กำลังดำเนินการ</div><div class="value">{{ kpi.progress }}</div></div>
-        <div class="kpi" style="--c:#16a34a"><div class="label">ซ่อมเสร็จ / ปิดงาน</div><div class="value">{{ kpi.done }}</div></div>
-        <div class="kpi" style="--c:#dc2626"><div class="label">งานเร่งด่วน</div><div class="value">{{ kpi.urgent }}</div></div>
+      <section class="kpi-grid">
+        <div class="glass kpi-card" style="--c:#38bdf8"><div class="kpi-bar"></div><div class="label">งานทั้งหมด</div><div class="value">{{ kpi.total }}</div></div>
+        <div class="glass kpi-card" style="--c:#fbbf24"><div class="kpi-bar"></div><div class="label">รอรับเรื่อง / แจ้งซ่อม</div><div class="value">{{ kpi.received }}</div></div>
+        <div class="glass kpi-card" style="--c:#60a5fa"><div class="kpi-bar"></div><div class="label">กำลังดำเนินการ</div><div class="value">{{ kpi.progress }}</div></div>
+        <div class="glass kpi-card" style="--c:#4ade80"><div class="kpi-bar"></div><div class="label">ซ่อมเสร็จ / ปิดงาน</div><div class="value">{{ kpi.done }}</div></div>
+        <div class="glass kpi-card" style="--c:#f87171"><div class="kpi-bar"></div><div class="label">งานเร่งด่วน</div><div class="value">{{ kpi.urgent }}</div></div>
       </section>
 
-      <section class="card">
+      <section class="glass lg-card">
         <div class="toolbar">
-          <input id="q" type="search" placeholder="🔍 ค้นหาเลขที่งาน, ผู้แจ้ง, แผนก, อุปกรณ์, อาการ...">
-          <select id="fStatus">
+          <input class="lg-input" id="q" type="search" placeholder="🔍 ค้นหาเลขที่งาน, ผู้แจ้ง, แผนก, อุปกรณ์, อาการ...">
+          <select class="lg-select" id="fStatus">
             <option value="">สถานะทั้งหมด</option>
             <option value="received">รอรับเรื่อง / แจ้งซ่อม</option>
             <option value="progress">กำลังดำเนินการ</option>
             <option value="done">ซ่อมเสร็จ / ปิดงาน</option>
             <option value="cancelled">ยกเลิก</option>
           </select>
-          <select id="fPriority">
+          <select class="lg-select" id="fPriority">
             <option value="">ความเร่งด่วนทั้งหมด</option>
             <option value="Critical">Critical</option>
             <option value="Urgent">Urgent</option>
@@ -109,7 +64,7 @@
         </div>
 
         <div class="table-wrap">
-          <table id="ticketTable">
+          <table class="lg-table" id="ticketTable">
             <thead>
               <tr>
                 <th>วันที่แจ้ง / เลขที่งาน</th>
@@ -118,7 +73,7 @@
                 <th>อาการเสีย</th>
                 <th>ด่วน</th>
                 <th>สถานะปัจจุบัน</th>
-                <th>อัปเดตงาน (ช่าง / สถานะ / หมายเหตุ)</th>
+                <th>อัปเดตงาน (สถานะ / ช่าง / หมายเหตุ)</th>
               </tr>
             </thead>
             <tbody>
@@ -145,7 +100,7 @@
                 <td>
                   <form class="upd-form" method="post" action="{{ url_for('admin_update') }}">
                     <input type="hidden" name="ticketNo" value="{{ t.ticketNo }}">
-                    <select name="status">
+                    <select class="lg-select" name="status">
                       {% if t.status and t.status not in statuses %}
                         <option value="{{ t.status }}" selected>{{ t.status }}</option>
                       {% endif %}
@@ -153,14 +108,14 @@
                         <option value="{{ st }}" {% if t.status == st %}selected{% endif %}>{{ st }}</option>
                       {% endfor %}
                     </select>
-                    <input name="technician" value="{{ t.technician or '' }}" placeholder="ชื่อช่าง">
-                    <input name="note" placeholder="หมายเหตุ (ไม่บังคับ)">
-                    <button type="submit">บันทึก</button>
+                    <input class="lg-input" name="technician" value="{{ t.technician or '' }}" placeholder="ชื่อช่าง">
+                    <input class="lg-input" name="note" placeholder="หมายเหตุ">
+                    <button type="submit" class="lg-btn lg-btn-primary">บันทึก</button>
                   </form>
                 </td>
               </tr>
             {% else %}
-              <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px">ยังไม่มีรายการแจ้งซ่อม</td></tr>
+              <tr><td colspan="7" style="text-align:center;color:var(--ink-muted);padding:24px">ยังไม่มีรายการแจ้งซ่อม</td></tr>
             {% endfor %}
             </tbody>
           </table>

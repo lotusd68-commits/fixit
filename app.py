@@ -10,7 +10,13 @@ from flask import Flask, render_template, request, flash, redirect, url_for, ses
 
 load_dotenv()
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "เปลี่ยนค่านี้ก่อนใช้งานจริง")
 
 APPS_SCRIPT_URL = os.getenv("APPS_SCRIPT_URL")
