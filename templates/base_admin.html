@@ -44,7 +44,7 @@
       </div>
 
       <div class="topbar-actions desktop-only">
-        <a href="{{ url_for('public.home') }}" class="nav-link">หน้าแจ้งซ่อม</a>
+        <a href="{{ url_for('public.repair') }}" class="nav-link">หน้าแจ้งซ่อม</a>
         <a href="{{ url_for('admin.account') }}" class="user-chip" title="ตั้งค่าบัญชีและรหัสผ่าน">
           <span>{{ session.get('display_name') or session.get('username') }}</span>
           <span class="role-tag">{{ session.get('user_role', 'tech') }}</span>
@@ -84,7 +84,7 @@
       <a href="{{ url_for('admin.account') }}" class="nav-link {{ 'active' if active_nav == 'account' }}">
         <span>เปลี่ยนรหัสผ่าน ({{ session.get('username') }})</span>
       </a>
-      <a href="{{ url_for('public.home') }}" class="nav-link">
+      <a href="{{ url_for('public.repair') }}" class="nav-link">
         <span>ไปหน้าฟอร์มแจ้งซ่อม</span>
       </a>
       <a href="{{ url_for('public.track') }}" class="nav-link">

@@ -35,7 +35,7 @@ class ITRepairSystemTestCase(unittest.TestCase):
         self.tmpdir.cleanup()
         rate_limiter.clear_all()
 
-    def _get_csrf(self, path="/"):
+    def _get_csrf(self, path="/repair"):
         resp = self.client.get(path)
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
@@ -53,8 +53,20 @@ class ITRepairSystemTestCase(unittest.TestCase):
 
     # ==================== 1. Security Tests ====================
 
+    def test_root_redirects_to_login_then_dashboard(self):
+        # Unauthenticated visit to / goes straight to /login
+        r_guest = self.client.get("/", follow_redirects=False)
+        self.assertEqual(r_guest.status_code, 302)
+        self.assertEqual(r_guest.headers["Location"], "/login")
+
+        # After logging in, / goes straight to /admin/ (Dashboard)
+        self._login()
+        r_auth = self.client.get("/", follow_redirects=False)
+        self.assertEqual(r_auth.status_code, 302)
+        self.assertEqual(r_auth.headers["Location"], "/admin/")
+
     def test_security_headers_and_no_cache_on_admin(self):
-        resp = self.client.get("/")
+        resp = self.client.get("/repair")
         self.assertIn("script-src 'self'", resp.headers.get("Content-Security-Policy", ""))
         self.assertNotIn("unsafe-inline", resp.headers.get("Content-Security-Policy", ""))
         self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
@@ -64,7 +76,7 @@ class ITRepairSystemTestCase(unittest.TestCase):
         self.assertIn("no-store", login_resp.headers.get("Cache-Control", ""))
 
     def test_csrf_required_on_all_posts(self):
-        resp = self.client.post("/", data={"requesterName": "A", "device": "PC", "problem": "Broken"})
+        resp = self.client.post("/repair", data={"requesterName": "A", "device": "PC", "problem": "Broken"})
         self.assertEqual(resp.status_code, 403)
 
         resp = self.client.post("/login", data={"username": "admin", "password": "TestAdmin123!"})
@@ -109,11 +121,11 @@ class ITRepairSystemTestCase(unittest.TestCase):
         self.assertIn("/login", admin_resp.headers["Location"])
 
     def test_xss_escaping_and_csv_formula_sanitization(self):
-        token = self._get_csrf("/")
+        token = self._get_csrf("/repair")
         xss_name = "O'Reilly <script>alert(1)</script>"
         formula_problem = "=HYPERLINK(\"http://evil.com\",\"Click\")"
         r = self.client.post(
-            "/",
+            "/repair",
             data={
                 "csrf_token": token,
                 "requesterName": xss_name,
@@ -158,12 +170,12 @@ class ITRepairSystemTestCase(unittest.TestCase):
     # ==================== 2. End-to-End Feature Tests ====================
 
     def test_ticket_lifecycle_tracking_and_asset_deduplication(self):
-        token = self._get_csrf("/")
+        token = self._get_csrf("/repair")
         # Create 3 tickets for the same asset_code PC-01
         ticket_nos = []
         for idx in range(3):
             resp = self.client.post(
-                "/",
+                "/repair",
                 data={
                     "csrf_token": token,
                     "requesterName": f"สมชาย {idx}",
@@ -397,9 +409,9 @@ class ITRepairSystemTestCase(unittest.TestCase):
         fake_resp.json.return_value = {"success": True, "ticketNo": "GS-2026-0099"}
         mock_post.return_value = fake_resp
 
-        token = self._get_csrf("/")
+        token = self._get_csrf("/repair")
         r = self.client.post(
-            "/",
+            "/repair",
             data={
                 "csrf_token": token,
                 "requesterName": "ผู้ทดสอบซิงค์",
@@ -418,7 +430,7 @@ class ITRepairSystemTestCase(unittest.TestCase):
 
         # Also test 'เร่งด่วนมาก' -> 'Critical'
         r2 = self.client.post(
-            "/",
+            "/repair",
             data={
                 "csrf_token": token,
                 "requesterName": "ผู้ทดสอบด่วนมาก",
@@ -504,7 +516,7 @@ class ITRepairSystemTestCase(unittest.TestCase):
         # Simulate ephemeral /tmp DB wiped between build & runtime -> must self-heal cleanly (no 500!)
         if self.db_path.exists():
             self.db_path.unlink()
-        r_home = self.client.get("/")
+        r_home = self.client.get("/repair")
         self.assertEqual(r_home.status_code, 200)
         self.assertIn("แจ้งซ่อมอุปกรณ์ไอที", r_home.get_data(as_text=True))
         # Admin login must still work right after /tmp DB wipe

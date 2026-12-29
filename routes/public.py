@@ -10,19 +10,26 @@ from services.user_service import authenticate_user
 public_bp = Blueprint("public", __name__)
 
 
-@public_bp.route("/", methods=["GET", "POST"])
+@public_bp.route("/", methods=["GET"])
 def home():
+    if session.get("user_id"):
+        return redirect(url_for("admin.dashboard"))
+    return redirect(url_for("public.login"))
+
+
+@public_bp.route("/repair", methods=["GET", "POST"])
+def repair():
     if request.method == "POST":
         ip = get_client_ip()
         allowed, retry_after = rate_limiter.is_allowed(f"ticket_submit:{ip}", max_requests=10, window_seconds=600)
         if not allowed:
             flash(f"ส่งคำขอถี่เกินไป กรุณารออีก {retry_after} วินาทีแล้วลองใหม่อีกครั้ง", "error")
-            return redirect(url_for("public.home")), 429
+            return redirect(url_for("public.repair")), 429
 
         ok, result = create_ticket(request.form, actor="public", ip_address=ip)
         if not ok:
             flash(str(result), "error")
-            return redirect(url_for("public.home"))
+            return redirect(url_for("public.repair"))
 
         ticket = result  # type: ignore[assignment]
         synced, final_ticket_no = sync_ticket_to_sheets(current_app._get_current_object(), ticket, action="create")
@@ -35,7 +42,7 @@ def home():
             )
         else:
             flash(f"ส่งคำขอแจ้งซ่อมเรียบร้อยแล้ว เลขที่งานของคุณคือ {final_ticket_no}", "success")
-        return redirect(url_for("public.home", created=final_ticket_no))
+        return redirect(url_for("public.repair", created=final_ticket_no))
 
     created_ticket_no = (request.args.get("created") or "").strip()
     return render_template(
@@ -143,4 +150,4 @@ def logout():
         db.commit()
     session.clear()
     flash("ออกจากระบบเรียบร้อยแล้ว", "success")
-    return redirect(url_for("public.home"))
+    return redirect(url_for("public.login"))

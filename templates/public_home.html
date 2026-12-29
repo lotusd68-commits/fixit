@@ -24,7 +24,7 @@
       {% endfor %}
     {% endwith %}
 
-    <form method="post" action="{{ url_for('public.home') }}" class="form-grid" data-submit-lock>
+    <form method="post" action="{{ url_for('public.repair') }}" class="form-grid" data-submit-lock>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <div class="form-group">
