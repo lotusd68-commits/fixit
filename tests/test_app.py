@@ -501,6 +501,17 @@ class ITRepairSystemTestCase(unittest.TestCase):
         self.assertIn("ผู้ใช้บน Vercel", html)
         self.assertIn("เร่งด่วนมาก", html)
 
+        # Simulate ephemeral /tmp DB wiped between build & runtime -> must self-heal cleanly (no 500!)
+        if self.db_path.exists():
+            self.db_path.unlink()
+        r_home = self.client.get("/")
+        self.assertEqual(r_home.status_code, 200)
+        self.assertIn("แจ้งซ่อมอุปกรณ์ไอที", r_home.get_data(as_text=True))
+        # Admin login must still work right after /tmp DB wipe
+        login_resp = self._login("admin", "TestAdmin123!")
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertIn("ภาพรวมระบบแจ้งซ่อม", login_resp.get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main()

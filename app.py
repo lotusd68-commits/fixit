@@ -54,7 +54,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         return render_template("errors/404.html"), 404
 
     @app.errorhandler(500)
-    def server_error(_err):
+    def server_error(err):
+        app.logger.exception("Unhandled 500 error on %s: %s", request.path, err)
         return render_template("errors/500.html"), 500
 
     @app.cli.command("reset-admin")

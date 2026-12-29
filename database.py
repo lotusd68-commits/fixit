@@ -1,6 +1,9 @@
+from __future__ import annotations
 import logging
+import os
 import secrets
 import sqlite3
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from flask import current_app, g
@@ -105,15 +108,83 @@ def now_iso() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+_verified_writable_dirs: set[str] = set()
+
+
+def _resolve_writable_db_path(app) -> Path:
+    db_path = Path(app.config["DATABASE_PATH"])
+    parent_key = str(db_path.parent)
+    if parent_key in _verified_writable_dirs:
+        return db_path
+    try:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=db_path.parent, prefix=".db_probe_", delete=True):
+            pass
+        _verified_writable_dirs.add(parent_key)
+        return db_path
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / "it_repair.db"
+        app.config["DATABASE_PATH"] = fallback
+        logger.warning("Database directory %s is not writable; falling back to %s", db_path.parent, fallback)
+        return fallback
+
+
+def _ensure_schema_and_seed(conn: sqlite3.Connection, app) -> None:
+    has_users = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'"
+    ).fetchone()
+    if has_users:
+        return
+
+    conn.executescript(SCHEMA_SQL)
+    row = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
+    if row["cnt"] == 0:
+        username = app.config.get("ADMIN_USERNAME", "admin")
+        display_name = app.config.get("ADMIN_DISPLAY_NAME", "ผู้ดูแลระบบ")
+        raw_password = app.config.get("ADMIN_PASSWORD", "")
+        must_change = 0
+        if not raw_password:
+            raw_password = secrets.token_urlsafe(12)
+            must_change = 1
+            logger.warning(
+                "Bootstrap admin account created. username='%s' temporary_password='%s' "
+                "(set ADMIN_PASSWORD in .env or Vercel Environment Variables)",
+                username,
+                raw_password,
+            )
+        conn.execute(
+            """
+            INSERT INTO users (username, display_name, password_hash, role, is_active, must_change_password, created_at)
+            VALUES (?, ?, ?, 'admin', 1, ?, ?)
+            """,
+            (username, display_name, generate_password_hash(raw_password), must_change, now_iso()),
+        )
+        conn.commit()
+
+
+def _open_connection(app) -> sqlite3.Connection:
+    db_path = _resolve_writable_db_path(app)
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=15)
+    except sqlite3.OperationalError:
+        fallback = Path(tempfile.gettempdir()) / "it_repair.db"
+        app.config["DATABASE_PATH"] = fallback
+        conn = sqlite3.connect(str(fallback), timeout=15)
+
+    conn.row_factory = sqlite3.Row
+    if not app.config.get("IS_VERCEL"):
+        try:
+            conn.execute("PRAGMA journal_mode = WAL;")
+        except sqlite3.OperationalError:
+            pass
+    conn.execute("PRAGMA foreign_keys = ON;")
+    _ensure_schema_and_seed(conn, app)
+    return conn
+
+
 def get_db() -> sqlite3.Connection:
     if "db" not in g:
-        db_path = Path(current_app.config["DATABASE_PATH"])
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(db_path), timeout=15)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode = WAL;")
-        conn.execute("PRAGMA foreign_keys = ON;")
-        g.db = conn
+        g.db = _open_connection(current_app)
     return g.db
 
 
@@ -124,40 +195,8 @@ def close_db(_exc=None) -> None:
 
 
 def init_db(app) -> None:
-    db_path = Path(app.config["DATABASE_PATH"])
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path), timeout=15)
-    try:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode = WAL;")
-        conn.executescript(SCHEMA_SQL)
-
-        # Seed initial admin user ONLY if users table is empty
-        row = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
-        if row["cnt"] == 0:
-            username = app.config.get("ADMIN_USERNAME", "admin")
-            display_name = app.config.get("ADMIN_DISPLAY_NAME", "ผู้ดูแลระบบ")
-            raw_password = app.config.get("ADMIN_PASSWORD", "")
-            must_change = 0
-            if not raw_password:
-                raw_password = secrets.token_urlsafe(12)
-                must_change = 1
-                logger.warning(
-                    "Bootstrap admin account created. username='%s' temporary_password='%s' "
-                    "(set ADMIN_PASSWORD in .env or change password immediately after login)",
-                    username,
-                    raw_password,
-                )
-            conn.execute(
-                """
-                INSERT INTO users (username, display_name, password_hash, role, is_active, must_change_password, created_at)
-                VALUES (?, ?, ?, 'admin', 1, ?, ?)
-                """,
-                (username, display_name, generate_password_hash(raw_password), must_change, now_iso()),
-            )
-            conn.commit()
-    finally:
-        conn.close()
+    conn = _open_connection(app)
+    conn.close()
 
 
 def log_activity(

@@ -71,7 +71,25 @@ def _resolve_secret_key() -> str:
     return secrets.token_hex(32)
 
 
-IS_VERCEL = bool(os.getenv("VERCEL"))
+IS_VERCEL = bool(
+    os.getenv("VERCEL")
+    or os.getenv("VERCEL_ENV")
+    or os.getenv("VERCEL_REGION")
+    or os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+)
+
+
+def _default_data_dir() -> Path:
+    if IS_VERCEL:
+        return Path("/tmp")
+    candidate = BASE_DIR / "data"
+    try:
+        candidate.mkdir(parents=True, exist_ok=True)
+        if os.access(candidate, os.W_OK):
+            return candidate
+    except OSError:
+        pass
+    return Path("/tmp")
 
 
 class Config:
@@ -81,14 +99,14 @@ class Config:
     TESTING = False
 
     # Database (use writable /tmp on Vercel read-only serverless filesystem)
-    DATA_DIR = Path("/tmp") if IS_VERCEL else (BASE_DIR / "data")
-    DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(DATA_DIR / "it_repair.db")))
+    DATA_DIR = _default_data_dir()
+    DATABASE_PATH = Path(os.getenv("DATABASE_PATH") or str(DATA_DIR / "it_repair.db"))
 
     # Session hardening
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = _as_bool(os.getenv("SESSION_COOKIE_SECURE"), default=IS_VERCEL)
-    PERMANENT_SESSION_LIFETIME = timedelta(hours=int(os.getenv("SESSION_HOURS", "8")))
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=int(os.getenv("SESSION_HOURS") or "8"))
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024  # 2 MB max request body
 
     # Initial bootstrap admin (used only when users table is empty)

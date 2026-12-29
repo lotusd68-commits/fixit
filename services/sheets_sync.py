@@ -58,14 +58,17 @@ def hydrate_if_serverless_empty(app) -> None:
     with _hydrate_lock:
         if db_key in _hydrated_db_paths:
             return
-        db = get_db()
-        cnt = db.execute("SELECT COUNT(*) AS cnt FROM tickets").fetchone()["cnt"]
-        if cnt == 0:
-            ok, _msg = pull_from_sheets(app, actor="vercel-sync", ip_address="serverless")
-            if ok:
+        try:
+            db = get_db()
+            cnt = db.execute("SELECT COUNT(*) AS cnt FROM tickets").fetchone()["cnt"]
+            if cnt == 0:
+                ok, _msg = pull_from_sheets(app, actor="vercel-sync", ip_address="serverless", timeout=7)
+                if ok:
+                    _hydrated_db_paths.add(db_key)
+            else:
                 _hydrated_db_paths.add(db_key)
-        else:
-            _hydrated_db_paths.add(db_key)
+        except Exception as exc:
+            logger.warning("Serverless cold-start hydration skipped (%s)", type(exc).__name__)
 
 
 def _build_sheet_payload(secret: str, ticket: dict, action: str) -> dict:
@@ -185,7 +188,7 @@ def sync_ticket_to_sheets(app, ticket: dict, action: str = "create", timeout: in
         return False, ticket_no
 
 
-def pull_from_sheets(app, actor: str, ip_address: str) -> tuple[bool, str]:
+def pull_from_sheets(app, actor: str, ip_address: str, timeout: int = 20) -> tuple[bool, str]:
     if not is_sheets_configured(app):
         return False, "ยังไม่ได้ตั้งค่า APPS_SCRIPT_URL และ API_SECRET ในไฟล์ .env"
 
@@ -193,7 +196,7 @@ def pull_from_sheets(app, actor: str, ip_address: str) -> tuple[bool, str]:
     secret = app.config["API_SECRET"]
 
     try:
-        resp = requests.get(url, params={"secret": secret}, timeout=20)
+        resp = requests.get(url, params={"secret": secret}, timeout=timeout)
         resp.raise_for_status()
         data = resp.json()
         if not data.get("success"):
