@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}">
 </head>
 <body class="lg-light">
+  <script>(function(){try{var t=localStorage.getItem("it_repair_theme");if(t==="dark"){document.body.className="lg-dark";}}catch(e){}})();</script>
   <div class="lg-orbs"><span></span><span></span><span></span></div>
+  <button data-theme-toggle class="auth-theme-float"></button>
 
   <main class="auth-stage">
     <section class="glass auth-card">
@@ -40,9 +42,10 @@
 
       <div class="auth-links">
         <a href="{{ url_for('dashboard') }}">📊 ดูสรุปงานแจ้งซ่อม (ไม่ต้องล็อกอิน) →</a>
-        <a href="{{ url_for('admin_login') }}" style="color:#1e293b">🔐 เข้าสู่ระบบสำหรับแอดมิน →</a>
+        <a href="{{ url_for('admin_login') }}">🔐 เข้าสู่ระบบสำหรับแอดมิน →</a>
       </div>
     </section>
   </main>
+  <script src="{{ url_for('static', filename='liquid-glass.js') }}"></script>
 </body>
 </html>

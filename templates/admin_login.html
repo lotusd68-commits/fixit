@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}">
 </head>
 <body class="lg-dark">
+  <script>(function(){try{var t=localStorage.getItem("it_repair_theme");if(t==="light"){document.body.className="lg-light";}else if(t==="dark"){document.body.className="lg-dark";}}catch(e){}})();</script>
   <div class="lg-orbs"><span></span><span></span><span></span></div>
+  <button data-theme-toggle class="auth-theme-float"></button>
 
   <main class="auth-stage">
     <section class="glass auth-card">
@@ -44,5 +46,6 @@
       </div>
     </section>
   </main>
+  <script src="{{ url_for('static', filename='liquid-glass.js') }}"></script>
 </body>
 </html>

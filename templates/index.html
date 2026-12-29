@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}">
 </head>
 <body class="lg-light">
+  <script>(function(){try{var t=localStorage.getItem("it_repair_theme");if(t==="dark"){document.body.className="lg-dark";}}catch(e){}})();</script>
   <div class="lg-orbs"><span></span><span></span><span></span></div>
 
   <div class="nav-wrap">
@@ -26,6 +27,7 @@
           <a href="{{ url_for('admin_panel') }}" class="lg-btn lg-btn-dark">🛠️ จัดการงาน (Admin)</a>
         {% endif %}
         <a href="{{ url_for('logout') }}" class="lg-btn lg-btn-danger">🚪 ออกจากระบบ</a>
+        <button data-theme-toggle></button>
       </nav>
     </header>
   </div>
@@ -102,5 +104,6 @@
       </form>
     </section>
   </main>
+  <script src="{{ url_for('static', filename='liquid-glass.js') }}"></script>
 </body>
 </html>

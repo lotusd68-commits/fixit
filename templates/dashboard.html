@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
 <body class="lg-light">
+  <script>(function(){try{var t=localStorage.getItem("it_repair_theme");if(t==="dark"){document.body.className="lg-dark";}}catch(e){}})();</script>
   <div class="lg-orbs"><span></span><span></span><span></span></div>
 
   <div class="nav-wrap">
@@ -37,6 +38,7 @@
           <a href="{{ url_for('login') }}" class="lg-btn">เข้าสู่ระบบ</a>
         {% endif %}
         <a href="{{ url_for('dashboard') }}" class="lg-btn" title="รีเฟรชข้อมูล">⟳ รีเฟรช</a>
+        <button data-theme-toggle></button>
       </nav>
     </header>
   </div>
@@ -108,36 +110,50 @@
         const D = {{ data | tojson }};
         const palette = ['#0284c7','#06b6d4','#f59e0b','#10b981','#ef4444','#8b5cf6','#ec4899','#64748b'];
         Chart.defaults.font.family = '"Noto Sans Thai", "Segoe UI", Tahoma, sans-serif';
-        Chart.defaults.color = '#334155';
 
-        const doughnut = (id, src) => new Chart(document.getElementById(id), {
-          type: 'doughnut',
-          data: { labels: src.labels, datasets: [{ data: src.values, backgroundColor: palette, borderColor: 'rgba(255,255,255,0.85)', borderWidth: 2 }] },
-          options: { maintainAspectRatio: false, plugins: { legend: { position: 'right' } }, cutout: '62%' }
+        const themeColors = (isDark) => ({
+          text: isDark ? '#e2e8f0' : '#334155',
+          grid: isDark ? 'rgba(148,163,184,0.16)' : 'rgba(148,163,184,0.22)',
+          ring: isDark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.85)'
         });
-        const bars = (id, src, color) => new Chart(document.getElementById(id), {
-          type: 'bar',
-          data: { labels: src.labels, datasets: [{ data: src.values, backgroundColor: color, borderRadius: 10, borderSkipped: false }] },
-          options: {
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { grid: { display: false } },
-              y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(148,163,184,0.20)' } }
+        const initC = themeColors(document.body.classList.contains('lg-dark'));
+        Chart.defaults.color = initC.text;
+
+        const charts = [];
+        const doughnut = (id, src) => {
+          const ch = new Chart(document.getElementById(id), {
+            type: 'doughnut',
+            data: { labels: src.labels, datasets: [{ data: src.values, backgroundColor: palette, borderColor: initC.ring, borderWidth: 2 }] },
+            options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: initC.text } } }, cutout: '62%' }
+          });
+          charts.push(ch);
+        };
+        const bars = (id, src, color) => {
+          const ch = new Chart(document.getElementById(id), {
+            type: 'bar',
+            data: { labels: src.labels, datasets: [{ data: src.values, backgroundColor: color, borderRadius: 10, borderSkipped: false }] },
+            options: {
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: initC.text } },
+                y: { beginAtZero: true, ticks: { precision: 0, color: initC.text }, grid: { color: initC.grid } }
+              }
             }
-          }
-        });
+          });
+          charts.push(ch);
+        };
         doughnut('cStatus', D.status);
         doughnut('cPriority', D.priority);
         bars('cDevice', D.device, 'rgba(2, 132, 199, 0.85)');
         bars('cDept', D.department, 'rgba(20, 184, 166, 0.85)');
-        new Chart(document.getElementById('cTrend'), {
+        charts.push(new Chart(document.getElementById('cTrend'), {
           type: 'line',
           data: {
             labels: D.trend.labels,
             datasets: [{
               data: D.trend.values,
-              borderColor: '#0284c7',
+              borderColor: '#38bdf8',
               backgroundColor: 'rgba(56, 189, 248, 0.22)',
               fill: true,
               tension: 0.4,
@@ -151,10 +167,26 @@
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-              x: { grid: { display: false } },
-              y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(148,163,184,0.20)' } }
+              x: { grid: { display: false }, ticks: { color: initC.text } },
+              y: { beginAtZero: true, ticks: { precision: 0, color: initC.text }, grid: { color: initC.grid } }
             }
           }
+        }));
+
+        window.addEventListener('lg:themechange', (ev) => {
+          const c = themeColors(ev.detail.theme === 'dark');
+          Chart.defaults.color = c.text;
+          charts.forEach((ch) => {
+            if (ch.config.type === 'doughnut') {
+              ch.data.datasets[0].borderColor = c.ring;
+              ch.options.plugins.legend.labels.color = c.text;
+            } else if (ch.options.scales) {
+              ch.options.scales.x.ticks.color = c.text;
+              ch.options.scales.y.ticks.color = c.text;
+              ch.options.scales.y.grid.color = c.grid;
+            }
+            ch.update('none');
+          });
         });
       </script>
     {% endif %}
@@ -170,5 +202,6 @@
     setInterval(tick, 1000);
     setTimeout(() => location.reload(), 60000);
   </script>
+  <script src="{{ url_for('static', filename='liquid-glass.js') }}"></script>
 </body>
 </html>

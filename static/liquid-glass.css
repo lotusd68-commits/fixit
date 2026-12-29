@@ -35,9 +35,10 @@ body.lg-light {
     radial-gradient(800px 600px at 14% 88%, rgba(216, 180, 254, 0.40), transparent 60%),
     linear-gradient(145deg, #e0f0ff 0%, #eef5ff 45%, #e6f7f9 100%);
   background-attachment: fixed;
+  transition: color 0.55s ease, background 0.65s ease;
 }
 
-/* ===== Fluid Ambient Background (Dark Liquid Glass for Admin) ===== */
+/* ===== Fluid Ambient Background (Dark Liquid Glass / Moon Mode) ===== */
 body.lg-dark {
   color: #f1f5f9;
   --ink: #f8fafc;
@@ -54,6 +55,216 @@ body.lg-dark {
     radial-gradient(700px 520px at 18% 88%, rgba(168, 85, 247, 0.24), transparent 60%),
     linear-gradient(145deg, #060d1f 0%, #0b1630 50%, #091d2e 100%);
   background-attachment: fixed;
+  transition: color 0.55s ease, background 0.65s ease;
+}
+
+/* ===== Sun & Moon Liquid Glass Toggle ===== */
+.theme-toggle {
+  position: relative;
+  width: 68px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(135deg, rgba(186, 230, 253, 0.78), rgba(254, 240, 138, 0.55));
+  backdrop-filter: blur(18px) saturate(200%);
+  -webkit-backdrop-filter: blur(18px) saturate(200%);
+  box-shadow:
+    0 6px 18px rgba(2, 132, 199, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 6px rgba(14, 165, 233, 0.18);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background 0.55s ease, border-color 0.55s ease, box-shadow 0.55s ease, transform 0.18s ease;
+}
+.theme-toggle:hover {
+  transform: translateY(-1.5px) scale(1.03);
+}
+.theme-toggle:active {
+  transform: scale(0.97);
+}
+body.lg-dark .theme-toggle {
+  border-color: rgba(148, 163, 184, 0.34);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(49, 46, 129, 0.78));
+  box-shadow:
+    0 6px 20px rgba(2, 6, 23, 0.55),
+    0 0 18px rgba(99, 102, 241, 0.25),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Decorative track icons (mini clouds/stars) */
+.theme-toggle .track-dec {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  font-size: 11px;
+}
+.theme-toggle .dec-stars {
+  opacity: 0;
+  transform: scale(0.6) rotate(-20deg);
+  transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  color: #fde68a;
+  letter-spacing: -1px;
+}
+.theme-toggle .dec-glow {
+  opacity: 0.9;
+  transform: scale(1);
+  transition: opacity 0.45s ease, transform 0.5s ease;
+  color: #f59e0b;
+}
+body.lg-dark .theme-toggle .dec-stars {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+body.lg-dark .theme-toggle .dec-glow {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+/* Sliding Liquid Glass Knob (Sun <-> Moon) */
+.theme-toggle .toggle-knob {
+  position: relative;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #fffbeb, #fde047 55%, #f59e0b);
+  box-shadow:
+    0 0 14px rgba(250, 204, 21, 0.78),
+    0 3px 8px rgba(180, 83, 9, 0.30),
+    inset 0 2px 3px rgba(255, 255, 255, 0.9);
+  transform: translateX(0) rotate(0deg);
+  transition: transform 0.62s cubic-bezier(0.34, 1.4, 0.64, 1), background 0.55s ease, box-shadow 0.55s ease;
+}
+body.lg-dark .theme-toggle .toggle-knob {
+  transform: translateX(32px) rotate(360deg);
+  background: linear-gradient(145deg, #e0f2fe, #93c5fd 55%, #6366f1);
+  box-shadow:
+    0 0 16px rgba(129, 140, 248, 0.85),
+    0 3px 10px rgba(15, 23, 42, 0.55),
+    inset 0 2px 3px rgba(255, 255, 255, 0.85);
+}
+.theme-toggle .icon-sun,
+.theme-toggle .icon-moon {
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  transition: opacity 0.4s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-toggle .icon-sun {
+  color: #92400e;
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+.theme-toggle .icon-moon {
+  color: #1e1b4b;
+  opacity: 0;
+  transform: scale(0.4) rotate(-90deg);
+}
+body.lg-dark .theme-toggle .icon-sun {
+  opacity: 0;
+  transform: scale(0.4) rotate(90deg);
+}
+body.lg-dark .theme-toggle .icon-moon {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.auth-theme-float {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  z-index: 60;
+}
+
+/* ===== Liquid Melt Transition Overlay ===== */
+.lg-melt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+}
+.lg-melt-overlay.active {
+  opacity: 1;
+}
+.lg-melt-sheet {
+  position: absolute;
+  left: -4%;
+  width: 108%;
+  top: -125vh;
+  height: 125vh;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+  filter: drop-shadow(0 18px 32px rgba(56, 189, 248, 0.35));
+}
+.lg-melt-overlay.to-dark .lg-melt-sheet {
+  filter: drop-shadow(0 20px 38px rgba(99, 102, 241, 0.55));
+}
+.lg-melt-overlay.to-light .lg-melt-sheet {
+  filter: drop-shadow(0 20px 38px rgba(250, 204, 21, 0.48));
+}
+.lg-melt-overlay.active .lg-melt-sheet {
+  animation: lgMeltPour 0.92s cubic-bezier(0.42, 0, 0.22, 1) forwards;
+}
+@keyframes lgMeltPour {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0.96; }
+  48%  { transform: translate3d(0, 122vh, 0); opacity: 0.98; }
+  76%  { transform: translate3d(0, 165vh, 0); opacity: 0.85; }
+  100% { transform: translate3d(0, 235vh, 0); opacity: 0; }
+}
+
+/* Soft glass blur pulse during melt */
+body.lg-melting .glass,
+body.lg-melting .glass-header {
+  animation: lgGlassMeltPulse 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes lgGlassMeltPulse {
+  0%   { transform: scale(1); filter: blur(0px); }
+  38%  { transform: scale(0.992); filter: blur(2.5px) saturate(1.25); }
+  100% { transform: scale(1); filter: blur(0px); }
+}
+
+/* Radial burst shimmer from Sun/Moon button */
+.lg-melt-ripple {
+  position: fixed;
+  z-index: 9998;
+  pointer-events: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  transform: scale(0);
+  opacity: 0.85;
+  animation: lgRippleBurst 0.82s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.lg-melt-ripple.to-dark {
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.65), rgba(14, 165, 233, 0.25) 55%, transparent 72%);
+}
+.lg-melt-ripple.to-light {
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.72), rgba(56, 189, 248, 0.28) 55%, transparent 72%);
+}
+@keyframes lgRippleBurst {
+  0%   { transform: scale(0); opacity: 0.9; }
+  65%  { opacity: 0.45; }
+  100% { transform: scale(110); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-melt-overlay, .lg-melt-ripple { display: none !important; }
+  body.lg-melting .glass, body.lg-melting .glass-header { animation: none !important; }
 }
 
 /* Animated Ambient Floating Orbs */

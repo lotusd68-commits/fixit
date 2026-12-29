@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}">
 </head>
 <body class="lg-dark">
+  <script>(function(){try{var t=localStorage.getItem("it_repair_theme");if(t==="light"){document.body.className="lg-light";}else if(t==="dark"){document.body.className="lg-dark";}}catch(e){}})();</script>
   <div class="lg-orbs"><span></span><span></span><span></span></div>
 
   <div class="nav-wrap">
@@ -23,6 +24,7 @@
         <a href="{{ url_for('home') }}" class="lg-btn lg-btn-primary">+ แจ้งซ่อมใหม่</a>
         <a href="{{ url_for('admin_panel') }}" class="lg-btn">⟳ รีเฟรช</a>
         <a href="{{ url_for('logout') }}" class="lg-btn lg-btn-danger">ออกจากระบบ</a>
+        <button data-theme-toggle></button>
       </nav>
     </header>
   </div>
@@ -141,5 +143,6 @@
     };
     if (q) { q.addEventListener("input", filterRows); fStatus.addEventListener("change", filterRows); fPriority.addEventListener("change", filterRows); }
   </script>
+  <script src="{{ url_for('static', filename='liquid-glass.js') }}"></script>
 </body>
 </html>
