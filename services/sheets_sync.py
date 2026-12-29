@@ -2,6 +2,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 import threading
+import time
 from datetime import datetime
 import requests
 from database import get_db, log_activity, now_iso
@@ -10,6 +11,7 @@ from services.ticket_service import normalize_priority, normalize_status
 logger = logging.getLogger(__name__)
 _hydrate_lock = threading.Lock()
 _hydrated_db_paths: set[str] = set()
+_hydrate_fail_until: dict[str, float] = {}
 
 # Map Thai web priorities to Google Sheets colored dropdown chip values
 PRIORITY_TO_SHEET = {
@@ -107,8 +109,10 @@ def hydrate_if_serverless_empty(app) -> None:
     db_key = str(app.config["DATABASE_PATH"])
     if db_key in _hydrated_db_paths:
         return
+    if time.monotonic() < _hydrate_fail_until.get(db_key, 0.0):
+        return
     with _hydrate_lock:
-        if db_key in _hydrated_db_paths:
+        if db_key in _hydrated_db_paths or time.monotonic() < _hydrate_fail_until.get(db_key, 0.0):
             return
         try:
             db = get_db()
@@ -117,9 +121,12 @@ def hydrate_if_serverless_empty(app) -> None:
                 ok, _msg = pull_from_sheets(app, actor="vercel-sync", ip_address="serverless", timeout=7)
                 if ok:
                     _hydrated_db_paths.add(db_key)
+                else:
+                    _hydrate_fail_until[db_key] = time.monotonic() + 30.0
             else:
                 _hydrated_db_paths.add(db_key)
         except Exception as exc:
+            _hydrate_fail_until[db_key] = time.monotonic() + 30.0
             logger.warning("Serverless cold-start hydration skipped (%s)", type(exc).__name__)
 
 

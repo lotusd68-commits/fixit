@@ -605,8 +605,13 @@ class ITRepairSystemTestCase(unittest.TestCase):
         self.assertTrue(mock_post.call_args.kwargs["json"].get("adminOnly"))
         self.assertIn("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", r_admin_bad.get_data(as_text=True))
 
+    @patch("services.sheets_sync.requests.get")
     @patch("services.sheets_sync.requests.post")
-    def test_multi_admin_simultaneous_sessions_and_vercel_ip_isolation(self, mock_post):
+    def test_multi_admin_simultaneous_sessions_and_vercel_ip_isolation(self, mock_post, mock_get):
+        mock_get.return_value = MagicMock(
+            raise_for_status=MagicMock(return_value=None),
+            json=MagicMock(return_value={"success": True, "tickets": []}),
+        )
         # Create an app with extra admins configured via ADMIN_ACCOUNTS (persists across Vercel cold starts)
         extra_db = Path(self.tmpdir.name) / "multi_admin.db"
         app2 = create_app(
