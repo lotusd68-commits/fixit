@@ -1,0 +1,127 @@
+{% extends "base_public.html" %}
+{% block title %}ติดตามสถานะงานซ่อม{% endblock %}
+{% block content %}
+<div class="container-md">
+  <div class="card card-pad-lg mb-6">
+    <h1 class="page-title">ติดตามสถานะงานซ่อม</h1>
+    <p class="page-subtitle mt-2">กรอกเลขที่งานซ่อมที่คุณได้รับหลังส่งแบบฟอร์ม (เช่น IT-202612-0001)</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category if category in ['success', 'error', 'warning', 'info'] else 'info' }} mt-4">
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="get" action="{{ url_for('public.track') }}" class="filter-row mt-4">
+      <div class="filter-field-lg">
+        <input name="ticket_no" value="{{ query_no }}" required class="form-control" placeholder="กรอกเลขที่งานซ่อม เช่น IT-202612-0001">
+      </div>
+      <button type="submit" class="btn btn-primary">ตรวจสอบสถานะ</button>
+    </form>
+  </div>
+
+  {% if searched and not ticket %}
+    <div class="card card-pad-lg td-center">
+      <h2 class="card-title">ไม่พบข้อมูลงานซ่อมเลขที่ "{{ query_no }}"</h2>
+      <p class="text-muted mt-2">กรุณาตรวจสอบตัวสะกดของเลขที่งานอีกครั้ง หรือติดต่อทีมไอที</p>
+    </div>
+  {% elif ticket %}
+    <div class="card card-pad-lg">
+      <div class="flex-between mb-4">
+        <div>
+          <span class="text-xs text-muted">เลขที่งานซ่อม</span>
+          <h2 class="page-title text-sky">{{ ticket.ticket_no }}</h2>
+        </div>
+        <div class="flex-gap">
+          <span class="badge {{ 'tone-rose' if ticket.priority == 'เร่งด่วนมาก' else ('tone-amber' if ticket.priority == 'เร่งด่วน' else 'tone-emerald') }}">
+            ความเร่งด่วน: {{ ticket.priority }}
+          </span>
+          <span class="badge tone-sky">สถานะ: {{ ticket.status }}</span>
+        </div>
+      </div>
+
+      {% if ticket.status == 'ยกเลิก' %}
+        <div class="alert alert-error">รายการแจ้งซ่อมนี้ถูกยกเลิก</div>
+      {% else %}
+        {% if ticket.status in ['ส่งซ่อม / เคลม', 'รอผู้แจ้งดำเนินการ'] %}
+          <div class="alert alert-warning">สถานะพิเศษปัจจุบัน: <strong>{{ ticket.status }}</strong></div>
+        {% endif %}
+        <div class="stepper">
+          {% for step in step_order %}
+            {% set idx = loop.index0 %}
+            <div class="step-item {{ 'done' if idx < current_step_idx else ('current' if idx == current_step_idx else '') }}">
+              <div class="step-circle">{{ '✓' if idx < current_step_idx else loop.index }}</div>
+              <div class="step-label">{{ step }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="info-grid mt-6">
+        <div class="info-tile">
+          <span class="info-tile-label">ผู้แจ้ง / ช่องทางติดต่อ</span>
+          <span class="info-tile-val">{{ ticket.requester_name }} ({{ ticket.masked_contact }})</span>
+        </div>
+        <div class="info-tile">
+          <span class="info-tile-label">หน่วยงาน / สถานที่</span>
+          <span class="info-tile-val">{{ ticket.department or '-' }} / {{ ticket.location or '-' }}</span>
+        </div>
+        <div class="info-tile">
+          <span class="info-tile-label">อุปกรณ์ / รหัสเครื่อง</span>
+          <span class="info-tile-val">{{ ticket.device }} {% if ticket.asset_code %}({{ ticket.asset_code }}){% endif %}</span>
+        </div>
+        <div class="info-tile">
+          <span class="info-tile-label">ผู้รับผิดชอบ (ช่างไอที)</span>
+          <span class="info-tile-val">{{ ticket.technician or 'รอจัดสรรช่าง' }}</span>
+        </div>
+        <div class="info-tile">
+          <span class="info-tile-label">วันที่แจ้งซ่อม</span>
+          <span class="info-tile-val">{{ ticket.date_reported }}</span>
+        </div>
+        <div class="info-tile">
+          <span class="info-tile-label">อัปเดตล่าสุด / ปิดงาน</span>
+          <span class="info-tile-val">{{ ticket.completed_at or ticket.updated_at }}</span>
+        </div>
+        <div class="info-tile col-span-full">
+          <span class="info-tile-label">อาการเสียที่แจ้ง</span>
+          <span class="info-tile-val">{{ ticket.problem }}</span>
+        </div>
+        {% if ticket.note %}
+          <div class="info-tile col-span-full">
+            <span class="info-tile-label">ความคืบหน้า / วิธีแก้ไขจากทีมไอที</span>
+            <span class="info-tile-val">{{ ticket.note }}</span>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if logs %}
+        <div class="mt-6">
+          <h3 class="card-title mb-4">ประวัติการดำเนินการ</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>วันเวลา</th>
+                  <th>กิจกรรม</th>
+                  <th>รายละเอียด</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for log in logs %}
+                  <tr>
+                    <td class="text-xs text-muted">{{ log.created_at }}</td>
+                    <td class="font-semibold">{{ log.action }}</td>
+                    <td>{{ log.detail or '-' }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

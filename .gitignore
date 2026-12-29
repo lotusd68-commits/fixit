@@ -1,15 +1,24 @@
-# Python virtual environment & cache
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+*.pyo
+.pytest_cache/
 
-# Secrets & environment variables (ห้ามขึ้น Git)
-.env
+# Local SQLite database & logs
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.log
 
-# Local backups (มี .env และข้อมูลจริงจาก Google Sheet)
-backups/
-
-# OS files
+# OS / Editor
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

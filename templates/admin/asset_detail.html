@@ -1,0 +1,267 @@
+{% extends "base_admin.html" %}
+{% block title %}อุปกรณ์ {{ detail.asset.asset_code }} — IT Repair{% endblock %}
+
+{% block content %}
+{% set a = detail.asset %}
+
+<div class="page-header">
+  <div>
+    <a href="{{ url_for('admin.assets') }}" class="text-xs text-sky font-semibold">← กลับหน้ารายการอุปกรณ์</a>
+    <h1 class="page-title mt-2">{{ a.asset_code }} — {{ a.name }}</h1>
+    <p class="page-subtitle">{{ a.category }}{% if a.brand_model %} · {{ a.brand_model }}{% endif %} | หน่วยงาน: {{ a.department or '-' }} | สถานที่: {{ a.location or '-' }}</p>
+  </div>
+  <div class="header-actions">
+    <button
+      type="button"
+      class="btn btn-outline"
+      data-edit-asset
+      data-update-url="{{ url_for('admin.update_asset_route', asset_id=a.id) }}"
+      data-asset-code="{{ a.asset_code }}"
+      data-name="{{ a.name }}"
+      data-category="{{ a.category }}"
+      data-brand-model="{{ a.brand_model }}"
+      data-serial-number="{{ a.serial_number }}"
+      data-department="{{ a.department }}"
+      data-location="{{ a.location }}"
+      data-purchase-date="{{ a.purchase_date }}"
+      data-warranty-expiry="{{ a.warranty_expiry }}"
+      data-status="{{ a.status }}"
+      data-notes="{{ a.notes }}"
+    >แก้ไขข้อมูลอุปกรณ์</button>
+    {% if session.get('user_role') == 'admin' %}
+      <form method="post" action="{{ url_for('admin.delete_asset_route', asset_id=a.id) }}" class="inline-form" data-confirm="ยืนยันการลบอุปกรณ์ {{ a.asset_code }} ออกจากทะเบียน? (ใบงานซ่อมเดิมจะยังคงอยู่)">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-soft-danger">ลบอุปกรณ์</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Quick KPIs -->
+<div class="grid-4 mb-6">
+  <div class="kpi-card">
+    <div><div class="kpi-label">สถานะอุปกรณ์</div><div class="kpi-value">{{ a.status }}</div></div>
+    <span class="kpi-badge {{ 'tone-emerald' if a.status == 'ใช้งานปกติ' else ('tone-amber' if a.status == 'กำลังส่งซ่อม' else 'tone-rose') }}">●</span>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">ประวัติการซ่อม</div><div class="kpi-value">{{ detail.repairs | length }} ครั้ง</div></div>
+    <span class="kpi-badge tone-sky">{{ detail.repairs | length }}</span>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">ประวัติตรวจเช็ค PM</div><div class="kpi-value">{{ detail.pms | length }} ครั้ง</div></div>
+    <span class="kpi-badge tone-purple">{{ detail.pms | length }}</span>
+  </div>
+  <div class="kpi-card">
+    <div>
+      <div class="kpi-label">ค่าใช้จ่ายสะสมทั้งหมด</div>
+      <div class="kpi-value">{{ '{:,.2f}'.format(detail.grand_total_cost) }} ฿</div>
+      <div class="kpi-sub">ซ่อม {{ '{:,.0f}'.format(detail.total_repair_cost) }} | PM {{ '{:,.0f}'.format(detail.total_pm_cost) }}</div>
+    </div>
+    <span class="kpi-badge tone-emerald">฿</span>
+  </div>
+</div>
+
+<!-- 4 Working Real Tabs -->
+<div class="card card-pad">
+  <div class="tab-bar">
+    <button type="button" class="tab-btn active" data-tab-target="info">ข้อมูลอุปกรณ์</button>
+    <button type="button" class="tab-btn" data-tab-target="repair">ประวัติการซ่อม ({{ detail.repairs | length }})</button>
+    <button type="button" class="tab-btn" data-tab-target="pm">ประวัติบำรุงรักษา PM ({{ detail.pms | length }})</button>
+    <button type="button" class="tab-btn" data-tab-target="cost">ประวัติค่าใช้จ่าย ({{ detail.cost_entries | length }})</button>
+  </div>
+
+  <!-- Tab 1: Asset Info -->
+  <div class="tab-panel active" data-tab-panel="info">
+    <div class="info-grid">
+      <div class="info-tile"><span class="info-tile-label">รหัสอุปกรณ์</span><span class="info-tile-val">{{ a.asset_code }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">ชื่ออุปกรณ์</span><span class="info-tile-val">{{ a.name }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">หมวดหมู่</span><span class="info-tile-val">{{ a.category }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">ยี่ห้อ / รุ่น</span><span class="info-tile-val">{{ a.brand_model or '-' }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">Serial Number</span><span class="info-tile-val">{{ a.serial_number or '-' }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">สถานะปัจจุบัน</span><span class="info-tile-val">{{ a.status }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">หน่วยงาน / สาขา</span><span class="info-tile-val">{{ a.department or '-' }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">สถานที่ติดตั้ง</span><span class="info-tile-val">{{ a.location or '-' }}</span></div>
+      <div class="info-tile"><span class="info-tile-label">วันที่จัดซื้อ</span><span class="info-tile-val">{{ a.purchase_date or '-' }}</span></div>
+      <div class="info-tile">
+        <span class="info-tile-label">วันหมดประกัน ({{ detail.warranty_state }})</span>
+        <span class="info-tile-val">{{ a.warranty_expiry or '-' }}</span>
+      </div>
+      <div class="info-tile col-span-full"><span class="info-tile-label">หมายเหตุ / สเปก</span><span class="info-tile-val">{{ a.notes or '-' }}</span></div>
+    </div>
+  </div>
+
+  <!-- Tab 2: Repair History -->
+  <div class="tab-panel" data-tab-panel="repair">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>เลขที่งาน</th>
+            <th>วันที่แจ้ง</th>
+            <th>ผู้แจ้ง</th>
+            <th>อาการเสีย</th>
+            <th>ผู้ดำเนินการ</th>
+            <th>สถานะ</th>
+            <th class="td-num">ค่าซ่อม (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in detail.repairs %}
+            <tr>
+              <td class="cell-code">{{ r.ticket_no }}</td>
+              <td class="text-xs text-muted">{{ r.date_reported }}</td>
+              <td>{{ r.requester_name }}</td>
+              <td>
+                <div>{{ r.problem }}</div>
+                {% if r.note %}<div class="cell-sub">บันทึกช่าง: {{ r.note }}</div>{% endif %}
+              </td>
+              <td>{{ r.technician or '-' }}</td>
+              <td><span class="badge tone-sky">{{ r.status }}</span></td>
+              <td class="td-num">{{ '{:,.2f}'.format(r.repair_cost or 0) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="empty-state">อุปกรณ์นี้ยังไม่เคยมีประวัติการแจ้งซ่อม</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 3: PM History -->
+  <div class="tab-panel" data-tab-panel="pm">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>วันที่กำหนด</th>
+            <th>รายการตรวจเช็ค PM</th>
+            <th>รอบการตรวจ</th>
+            <th>ผู้รับผิดชอบ</th>
+            <th>สถานะ</th>
+            <th class="td-num">ค่าใช้จ่าย (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in detail.pms %}
+            <tr>
+              <td class="cell-code">{{ p.scheduled_date }}</td>
+              <td>
+                <div class="cell-primary">{{ p.title }}</div>
+                {% if p.checklist_note %}<div class="cell-sub">{{ p.checklist_note }}</div>{% endif %}
+              </td>
+              <td>{{ p.frequency }}</td>
+              <td>{{ p.technician or '-' }}</td>
+              <td>
+                <span class="badge {{ 'tone-emerald' if p.display_status == 'ตรวจเช็คแล้ว' else ('tone-rose' if p.display_status == 'เกินกำหนด' else 'tone-sky') }}">
+                  {{ p.display_status }}
+                </span>
+              </td>
+              <td class="td-num">{{ '{:,.2f}'.format(p.cost or 0) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="empty-state">ยังไม่มีประวัติแผนบำรุงรักษา (PM) สำหรับอุปกรณ์นี้</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 4: Cost History -->
+  <div class="tab-panel" data-tab-panel="cost">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>วันที่</th>
+            <th>ประเภท</th>
+            <th>เลขอ้างอิง</th>
+            <th>รายละเอียด</th>
+            <th>ผู้ดำเนินการ</th>
+            <th class="td-num">จำนวนเงิน (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in detail.cost_entries %}
+            <tr>
+              <td class="text-xs text-muted">{{ c.date }}</td>
+              <td><span class="badge {{ 'tone-sky' if c.source == 'งานซ่อม' else 'tone-purple' }}">{{ c.source }}</span></td>
+              <td class="cell-code">{{ c.ref }}</td>
+              <td>{{ c.description }}</td>
+              <td>{{ c.technician }}</td>
+              <td class="td-num font-semibold">{{ '{:,.2f}'.format(c.amount) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="empty-state">ยังไม่มีรายการบันทึกค่าใช้จ่ายสำหรับอุปกรณ์นี้</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Reuse Edit Asset Modal -->
+<div id="editAssetModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editAssetHeading">
+  <div class="modal-box modal-box-lg">
+    <div class="modal-header">
+      <h3 id="editAssetHeading" class="modal-title">แก้ไขข้อมูลอุปกรณ์</h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <form id="editAssetForm" method="post" action="#" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="return_to" value="{{ url_for('admin.asset_detail', asset_id=a.id) }}">
+      <div class="form-group">
+        <label class="form-label">รหัสอุปกรณ์ <span class="req">*</span></label>
+        <input id="editAssetCode" name="asset_code" required maxlength="60" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ชื่ออุปกรณ์ <span class="req">*</span></label>
+        <input id="editAssetName" name="name" required maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หมวดหมู่</label>
+        <select id="editAssetCategory" name="category" class="form-control">
+          {% for c in ASSET_CATEGORIES %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานะ</label>
+        <select id="editAssetStatus" name="status" class="form-control">
+          {% for s in ASSET_STATUSES %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ยี่ห้อ / รุ่น</label>
+        <input id="editAssetBrand" name="brand_model" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Serial Number</label>
+        <input id="editAssetSerial" name="serial_number" maxlength="100" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หน่วยงาน / สาขา</label>
+        <input id="editAssetDept" name="department" maxlength="120" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานที่ติดตั้ง</label>
+        <input id="editAssetLoc" name="location" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันที่จัดซื้อ</label>
+        <input id="editAssetPurchase" type="date" name="purchase_date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันหมดประกัน</label>
+        <input id="editAssetWarranty" type="date" name="warranty_expiry" class="form-control">
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">หมายเหตุ / สเปกเครื่อง</label>
+        <textarea id="editAssetNotes" name="notes" rows="2" maxlength="1000" class="form-control"></textarea>
+      </div>
+      <div class="modal-footer col-span-full">
+        <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกการแก้ไข</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

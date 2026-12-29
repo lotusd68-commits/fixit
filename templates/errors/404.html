@@ -1,0 +1,13 @@
+{% extends "base_public.html" %}
+{% block title %}404 — ไม่พบหน้าที่ต้องการ{% endblock %}
+{% block content %}
+<div class="container-sm">
+  <div class="card card-pad-lg td-center">
+    <h1 class="page-title">404 — ไม่พบหน้านี้</h1>
+    <p class="page-subtitle mt-2">หน้าที่คุณค้นหาอาจถูกย้ายหรือลบออกจากระบบแล้ว</p>
+    <div class="mt-6">
+      <a href="{{ url_for('public.home') }}" class="btn btn-primary">กลับหน้าหลัก</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

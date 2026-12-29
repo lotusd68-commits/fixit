@@ -1,0 +1,263 @@
+{% extends "base_admin.html" %}
+{% block title %}ทะเบียนอุปกรณ์ — IT Repair{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">ทะเบียนอุปกรณ์ไอที</h1>
+    <p class="page-subtitle">จัดการทรัพย์สินไอทีแบบไม่ซ้ำซ้อน พร้อมเชื่อมประวัติการซ่อม PM และค่าใช้จ่ายอัตโนมัติ ({{ result.total }} รายการ)</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-primary" data-modal-open="createAssetModal">+ เพิ่มอุปกรณ์ใหม่</button>
+    <a href="{{ url_for('admin.reports', type='assets') }}" class="btn btn-outline">รายงานทะเบียนอุปกรณ์</a>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" action="{{ url_for('admin.assets') }}" class="filter-bar">
+  <div class="filter-row">
+    <div class="filter-field-lg">
+      <label class="form-label text-xs" for="assetQ">ค้นหา</label>
+      <input id="assetQ" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="รหัสอุปกรณ์, ชื่อ, ยี่ห้อ/รุ่น, Serial, สถานที่...">
+    </div>
+    <div class="filter-field">
+      <label class="form-label text-xs" for="assetCat">หมวดหมู่</label>
+      <select id="assetCat" name="category" class="form-control form-control-sm">
+        <option value="">ทุกหมวดหมู่</option>
+        {% for c in ASSET_CATEGORIES %}
+          <option value="{{ c }}" {{ 'selected' if filters.category == c }}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="form-label text-xs" for="assetDept">หน่วยงาน</label>
+      <select id="assetDept" name="department" class="form-control form-control-sm">
+        <option value="">ทุกหน่วยงาน</option>
+        {% for d in result.departments %}
+          <option value="{{ d }}" {{ 'selected' if filters.department == d }}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="form-label text-xs" for="assetStatus">สถานะ</label>
+      <select id="assetStatus" name="status" class="form-control form-control-sm">
+        <option value="">ทุกสถานะ</option>
+        {% for s in ASSET_STATUSES %}
+          <option value="{{ s }}" {{ 'selected' if filters.status == s }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex-gap">
+      <button type="submit" class="btn btn-sm btn-primary">กรองข้อมูล</button>
+      <a href="{{ url_for('admin.assets') }}" class="btn btn-sm btn-outline">ล้าง</a>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>รหัสอุปกรณ์</th>
+          <th>ชื่ออุปกรณ์ / รุ่น</th>
+          <th>หน่วยงาน / สถานที่</th>
+          <th>สถานะ</th>
+          <th class="td-center">ซ่อม (ครั้ง)</th>
+          <th class="td-center">PM (ครั้ง)</th>
+          <th class="td-num">ค่าใช้จ่ายสะสม (฿)</th>
+          <th class="td-actions">จัดการ</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in result.rows %}
+          <tr>
+            <td class="cell-code">
+              <a href="{{ url_for('admin.asset_detail', asset_id=a.id) }}">{{ a.asset_code }}</a>
+            </td>
+            <td>
+              <div class="cell-primary">{{ a.name }}</div>
+              <div class="cell-sub">{{ a.category }}{% if a.brand_model %} · {{ a.brand_model }}{% endif %}</div>
+            </td>
+            <td>
+              <div>{{ a.department or '-' }}</div>
+              <div class="cell-sub">{{ a.location or '-' }}</div>
+            </td>
+            <td>
+              <span class="badge {{ 'tone-emerald' if a.status == 'ใช้งานปกติ' else ('tone-amber' if a.status == 'กำลังส่งซ่อม' else 'tone-rose') }}">
+                {{ a.status }}
+              </span>
+            </td>
+            <td class="td-center">{{ a.repair_count }}</td>
+            <td class="td-center">{{ a.pm_count }}</td>
+            <td class="td-num">{{ '{:,.2f}'.format((a.repair_cost_total or 0) + (a.pm_cost_total or 0)) }}</td>
+            <td class="td-actions">
+              <div class="flex-gap">
+                <a href="{{ url_for('admin.asset_detail', asset_id=a.id) }}" class="btn btn-sm btn-soft">ดูประวัติ 4 แท็บ</a>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-edit-asset
+                  data-update-url="{{ url_for('admin.update_asset_route', asset_id=a.id) }}"
+                  data-asset-code="{{ a.asset_code }}"
+                  data-name="{{ a.name }}"
+                  data-category="{{ a.category }}"
+                  data-brand-model="{{ a.brand_model }}"
+                  data-serial-number="{{ a.serial_number }}"
+                  data-department="{{ a.department }}"
+                  data-location="{{ a.location }}"
+                  data-purchase-date="{{ a.purchase_date }}"
+                  data-warranty-expiry="{{ a.warranty_expiry }}"
+                  data-status="{{ a.status }}"
+                  data-notes="{{ a.notes }}"
+                >แก้ไข</button>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="empty-state">ยังไม่มีข้อมูลทะเบียนอุปกรณ์ — เพิ่มใหม่หรือสร้างใบแจ้งซ่อมที่มีรหัสอุปกรณ์</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination-bar">
+    <span>แสดงหน้า {{ result.page }} จาก {{ result.pages }} (ทั้งหมด {{ result.total }} รายการ)</span>
+    <div class="pagination-pages">
+      <a class="page-btn {{ 'disabled' if result.page <= 1 }}" href="{{ url_for('admin.assets', page=result.page - 1, **filters) }}">ก่อนหน้า</a>
+      <a class="page-btn {{ 'disabled' if result.page >= result.pages }}" href="{{ url_for('admin.assets', page=result.page + 1, **filters) }}">ถัดไป</a>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Create Asset -->
+<div id="createAssetModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="createAssetHeading">
+  <div class="modal-box modal-box-lg">
+    <div class="modal-header">
+      <h3 id="createAssetHeading" class="modal-title">เพิ่มทะเบียนอุปกรณ์ใหม่</h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('admin.create_asset_route') }}" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label">รหัสอุปกรณ์ <span class="req">*</span></label>
+        <input name="asset_code" required maxlength="60" class="form-control" placeholder="เช่น PC-IT-001">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ชื่ออุปกรณ์ <span class="req">*</span></label>
+        <input name="name" required maxlength="150" class="form-control" placeholder="เช่น คอมพิวเตอร์ตั้งโต๊ะ Dell OptiPlex">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หมวดหมู่</label>
+        <select name="category" class="form-control">
+          {% for c in ASSET_CATEGORIES %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานะ</label>
+        <select name="status" class="form-control">
+          {% for s in ASSET_STATUSES %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ยี่ห้อ / รุ่น</label>
+        <input name="brand_model" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Serial Number</label>
+        <input name="serial_number" maxlength="100" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หน่วยงาน / สาขา</label>
+        <input name="department" maxlength="120" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานที่ติดตั้ง</label>
+        <input name="location" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันที่จัดซื้อ</label>
+        <input type="date" name="purchase_date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันหมดประกัน</label>
+        <input type="date" name="warranty_expiry" class="form-control">
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">หมายเหตุ / สเปกเครื่อง</label>
+        <textarea name="notes" rows="2" maxlength="1000" class="form-control"></textarea>
+      </div>
+      <div class="modal-footer col-span-full">
+        <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกอุปกรณ์</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Edit Asset -->
+<div id="editAssetModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editAssetHeading">
+  <div class="modal-box modal-box-lg">
+    <div class="modal-header">
+      <h3 id="editAssetHeading" class="modal-title">แก้ไขข้อมูลอุปกรณ์</h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <form id="editAssetForm" method="post" action="#" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path.rstrip('?') }}">
+      <div class="form-group">
+        <label class="form-label">รหัสอุปกรณ์ <span class="req">*</span></label>
+        <input id="editAssetCode" name="asset_code" required maxlength="60" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ชื่ออุปกรณ์ <span class="req">*</span></label>
+        <input id="editAssetName" name="name" required maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หมวดหมู่</label>
+        <select id="editAssetCategory" name="category" class="form-control">
+          {% for c in ASSET_CATEGORIES %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานะ</label>
+        <select id="editAssetStatus" name="status" class="form-control">
+          {% for s in ASSET_STATUSES %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ยี่ห้อ / รุ่น</label>
+        <input id="editAssetBrand" name="brand_model" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Serial Number</label>
+        <input id="editAssetSerial" name="serial_number" maxlength="100" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หน่วยงาน / สาขา</label>
+        <input id="editAssetDept" name="department" maxlength="120" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานที่ติดตั้ง</label>
+        <input id="editAssetLoc" name="location" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันที่จัดซื้อ</label>
+        <input id="editAssetPurchase" type="date" name="purchase_date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันหมดประกัน</label>
+        <input id="editAssetWarranty" type="date" name="warranty_expiry" class="form-control">
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">หมายเหตุ / สเปกเครื่อง</label>
+        <textarea id="editAssetNotes" name="notes" rows="2" maxlength="1000" class="form-control"></textarea>
+      </div>
+      <div class="modal-footer col-span-full">
+        <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกการแก้ไข</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

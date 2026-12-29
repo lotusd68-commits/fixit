@@ -1,0 +1,46 @@
+{% extends "base_public.html" %}
+{% block title %}เข้าสู่ระบบผู้ดูแล{% endblock %}
+{% block content %}
+<div class="auth-center">
+  <div class="container-sm">
+    <div class="card card-pad-lg">
+      <div class="td-center mb-6">
+        <div class="brand-mark mb-4">IT</div>
+        <h1 class="page-title">เข้าสู่ระบบเจ้าหน้าที่ไอที</h1>
+        <p class="page-subtitle mt-2">ระบบจัดการงานแจ้งซ่อมและบำรุงรักษา</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category if category in ['success', 'error', 'warning', 'info'] else 'info' }}">
+            <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('public.login') }}" data-submit-lock>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_url %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+        {% endif %}
+
+        <div class="form-group mb-4">
+          <label class="form-label" for="username">ชื่อผู้ใช้</label>
+          <input id="username" name="username" required autocomplete="username" class="form-control" placeholder="ระบุชื่อผู้ใช้">
+        </div>
+
+        <div class="form-group mb-6">
+          <label class="form-label" for="password">รหัสผ่าน</label>
+          <input id="password" type="password" name="password" required autocomplete="current-password" class="form-control" placeholder="ระบุรหัสผ่าน">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block">เข้าสู่ระบบ</button>
+      </form>
+
+      <div class="td-center mt-6">
+        <a href="{{ url_for('public.home') }}" class="text-sm text-muted">← กลับหน้าแจ้งซ่อม</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base_public.html" %}
+{% block title %}แจ้งซ่อมอุปกรณ์ไอที{% endblock %}
+{% block content %}
+<div class="container-md">
+  <div class="card card-pad-lg">
+    <div class="page-header mb-6">
+      <div>
+        <h1 class="page-title">แจ้งซ่อมอุปกรณ์ไอที</h1>
+        <p class="page-subtitle">กรอกรายละเอียดอาการเสียเพื่อให้ทีมไอทีรับเรื่องและดำเนินการแก้ไข</p>
+      </div>
+      <a href="{{ url_for('public.track') }}" class="btn btn-outline">ติดตามสถานะงานซ่อม</a>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category if category in ['success', 'error', 'warning', 'info'] else 'info' }}">
+          <span>{{ message }}</span>
+          {% if category in ['success', 'warning'] and created_ticket_no %}
+            <a href="{{ url_for('public.track', ticket_no=created_ticket_no) }}" class="btn btn-sm btn-success">
+              ตรวจสอบสถานะ {{ created_ticket_no }}
+            </a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('public.home') }}" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label class="form-label" for="requesterName">ชื่อผู้แจ้ง <span class="req">*</span></label>
+        <input id="requesterName" name="requesterName" maxlength="120" required class="form-control" placeholder="ระบุชื่อ-นามสกุลผู้แจ้ง">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="contact">ช่องทางติดต่อ</label>
+        <input id="contact" name="contact" maxlength="120" class="form-control" placeholder="เบอร์โทรภายใน มือถือ หรืออีเมล">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="department">สาขา / หน่วยงาน</label>
+        <input id="department" name="department" maxlength="120" class="form-control" placeholder="เช่น ฝ่ายบัญชี, ฝ่ายบุคคล">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="device">อุปกรณ์ <span class="req">*</span></label>
+        <input id="device" name="device" maxlength="150" required class="form-control" placeholder="เช่น คอมพิวเตอร์ตั้งโต๊ะ, เครื่องพิมพ์">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="assetId">หมายเลขเครื่อง / รหัสอุปกรณ์ (ถ้ามี)</label>
+        <input id="assetId" name="assetId" list="publicAssetCodes" maxlength="60" class="form-control" placeholder="เช่น PC-01 หรือเลขสติกเกอร์บนเครื่อง">
+        <datalist id="publicAssetCodes">
+          {% for a in asset_options %}
+            <option value="{{ a.asset_code }}">{{ a.name }}{% if a.department %} ({{ a.department }}){% endif %}</option>
+          {% endfor %}
+        </datalist>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="location">สถานที่ / ห้อง</label>
+        <input id="location" name="location" maxlength="150" class="form-control" placeholder="เช่น อาคาร A ชั้น 2 ห้อง 204">
+      </div>
+
+      <div class="form-group col-span-full">
+        <label class="form-label" for="priority">ระดับความเร่งด่วน</label>
+        <select id="priority" name="priority" class="form-control">
+          {% for p in priorities %}
+            <option value="{{ p }}">{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group col-span-full">
+        <label class="form-label" for="problem">อาการเสีย / รายละเอียดปัญหา <span class="req">*</span></label>
+        <textarea id="problem" name="problem" rows="4" maxlength="2000" required class="form-control" placeholder="อธิบายอาการเสีย ข้อความแจ้งเตือน หรือช่วงเวลาที่เริ่มพบปัญหา"></textarea>
+      </div>
+
+      <div class="col-span-full">
+        <button type="submit" class="btn btn-primary btn-lg btn-block">ส่งคำขอแจ้งซ่อม</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

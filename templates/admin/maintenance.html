@@ -1,0 +1,395 @@
+{% extends "base_admin.html" %}
+{% block title %}แผนบำรุงรักษา (PM) — IT Repair{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">แผนบำรุงรักษาเชิงป้องกัน (PM)</h1>
+    <p class="page-subtitle">วางแผน ตรวจเช็คตามรอบเวลา และบันทึกผลการบำรุงรักษาอุปกรณ์จริง</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-primary" data-pm-create-date="{{ cal.today_iso }}">+ เพิ่มแผน PM</button>
+    <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, status=status_filter, view='calendar' if view_mode == 'list' else 'list') }}" class="btn btn-outline">
+      {{ 'มุมมองปฏิทิน' if view_mode == 'list' else 'มุมมองรายการ' }}
+    </a>
+  </div>
+</div>
+
+<!-- Month Summary Cards -->
+<div class="grid-4 mb-6">
+  <div class="kpi-card">
+    <div><div class="kpi-label">แผน PM เดือนนี้</div><div class="kpi-value">{{ cal.summary.total }}</div></div>
+    <span class="kpi-badge tone-sky">{{ cal.summary.total }}</span>
+  </div>
+  <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, status='เกินกำหนด', view=view_mode) }}" class="kpi-card">
+    <div><div class="kpi-label">เกินกำหนด</div><div class="kpi-value">{{ cal.summary.overdue }}</div></div>
+    <span class="kpi-badge tone-rose">{{ cal.summary.overdue }}</span>
+  </a>
+  <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, status='ยังไม่ถึงกำหนด', view=view_mode) }}" class="kpi-card">
+    <div><div class="kpi-label">ยังไม่ถึงกำหนด</div><div class="kpi-value">{{ cal.summary.upcoming }}</div></div>
+    <span class="kpi-badge tone-slate">{{ cal.summary.upcoming }}</span>
+  </a>
+  <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, status='ตรวจเช็คแล้ว', view=view_mode) }}" class="kpi-card">
+    <div><div class="kpi-label">ตรวจเช็คแล้ว</div><div class="kpi-value">{{ cal.summary.completed }}</div></div>
+    <span class="kpi-badge tone-emerald">{{ cal.summary.completed }}</span>
+  </a>
+</div>
+
+<div class="card card-pad mb-6">
+  <div class="cal-toolbar">
+    <div class="cal-nav">
+      <a href="{{ url_for('admin.maintenance', year=cal.prev_year, month=cal.prev_month, status=status_filter, view=view_mode) }}" class="btn btn-sm btn-outline">← เดือนก่อน</a>
+      <span class="cal-month-title">{{ cal.month_label }}</span>
+      <a href="{{ url_for('admin.maintenance', year=cal.next_year, month=cal.next_month, status=status_filter, view=view_mode) }}" class="btn btn-sm btn-outline">เดือนถัดไป →</a>
+      <a href="{{ url_for('admin.maintenance', view=view_mode) }}" class="btn btn-sm btn-soft">เดือนปัจจุบัน</a>
+    </div>
+    <div class="flex-gap text-xs">
+      <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, view=view_mode) }}" class="badge {{ 'tone-sky' if not status_filter else 'tone-slate' }}">ทั้งหมด</a>
+      <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, status='เกินกำหนด', view=view_mode) }}" class="badge tone-rose"><span class="dot dot-rose"></span> เกินกำหนด</a>
+      <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, status='ยังไม่ถึงกำหนด', view=view_mode) }}" class="badge tone-sky"><span class="dot dot-sky"></span> ยังไม่ถึงกำหนด</a>
+      <a href="{{ url_for('admin.maintenance', year=cal.year, month=cal.month, status='ตรวจเช็คแล้ว', view=view_mode) }}" class="badge tone-emerald"><span class="dot dot-emerald"></span> ตรวจเช็คแล้ว</a>
+    </div>
+  </div>
+
+  {% if view_mode == 'calendar' %}
+    <div class="cal-grid-wrap">
+      <div class="cal-grid mb-4">
+        <div class="cal-weekday">อา.</div>
+        <div class="cal-weekday">จ.</div>
+        <div class="cal-weekday">อ.</div>
+        <div class="cal-weekday">พ.</div>
+        <div class="cal-weekday">พฤ.</div>
+        <div class="cal-weekday">ศ.</div>
+        <div class="cal-weekday">ส.</div>
+      </div>
+      <div class="cal-grid">
+        {% for week in cal.weeks %}
+          {% for cell in week %}
+            {% if cell.day == 0 %}
+              <div class="cal-cell empty"></div>
+            {% else %}
+              <div class="cal-cell {{ 'today' if cell.is_today }}">
+                <div class="cal-cell-head">
+                  <span class="cal-day-num">{{ cell.day }}</span>
+                  <button type="button" class="cal-add-btn" data-pm-create-date="{{ cell.iso }}" title="เพิ่มแผน PM วันที่ {{ cell.iso }}">+</button>
+                </div>
+                {% for item in cell.tasks %}
+                  <button
+                    type="button"
+                    class="pm-chip {{ 'pm-chip-done' if item.display_status == 'ตรวจเช็คแล้ว' else ('pm-chip-overdue' if item.display_status == 'เกินกำหนด' else 'pm-chip-upcoming') }}"
+                    data-edit-pm
+                    data-update-url="{{ url_for('admin.update_pm_route', pm_id=item.id) }}"
+                    data-delete-url="{{ url_for('admin.delete_pm_route', pm_id=item.id) }}"
+                    data-title="{{ item.title }}"
+                    data-asset-code="{{ item.asset_code }}"
+                    data-device-name="{{ item.device_name }}"
+                    data-technician="{{ item.technician }}"
+                    data-scheduled-date="{{ item.scheduled_date }}"
+                    data-frequency="{{ item.frequency }}"
+                    data-status="{{ item.status }}"
+                    data-cost="{{ item.cost or 0 }}"
+                    data-note="{{ item.checklist_note }}"
+                  >
+                    <strong>{{ item.title }}</strong>
+                    {% if item.asset_code %}<div>{{ item.asset_code }}</div>{% endif %}
+                  </button>
+                {% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>วันที่กำหนด</th>
+            <th>แผนงานบำรุงรักษา</th>
+            <th>อุปกรณ์ / รหัส</th>
+            <th>ผู้รับผิดชอบ</th>
+            <th>รอบการตรวจ</th>
+            <th>สถานะ</th>
+            <th class="td-num">ค่าใช้จ่าย</th>
+            <th class="td-actions">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in cal.rows %}
+            <tr>
+              <td class="cell-code">{{ item.scheduled_date }}</td>
+              <td>
+                <div class="cell-primary">{{ item.title }}</div>
+                {% if item.checklist_note %}<div class="cell-sub text-truncate">{{ item.checklist_note }}</div>{% endif %}
+              </td>
+              <td>{{ item.device_name or '-' }} {% if item.asset_code %}<span class="text-xs text-sky">({{ item.asset_code }})</span>{% endif %}</td>
+              <td>{{ item.technician or '-' }}</td>
+              <td>{{ item.frequency }}</td>
+              <td>
+                <span class="badge {{ 'tone-emerald' if item.display_status == 'ตรวจเช็คแล้ว' else ('tone-rose' if item.display_status == 'เกินกำหนด' else 'tone-sky') }}">
+                  {{ item.display_status }}
+                </span>
+              </td>
+              <td class="td-num">{{ '{:,.2f}'.format(item.cost or 0) }}</td>
+              <td class="td-actions">
+                <div class="flex-gap">
+                  {% if item.status != 'ตรวจเช็คแล้ว' %}
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-success"
+                      data-complete-pm
+                      data-complete-url="{{ url_for('admin.complete_pm_route', pm_id=item.id) }}"
+                      data-title="{{ item.title }}"
+                      data-frequency="{{ item.frequency }}"
+                      data-cost="{{ item.cost or 0 }}"
+                      data-note="{{ item.checklist_note }}"
+                    >ตรวจเสร็จแล้ว</button>
+                  {% endif %}
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    data-edit-pm
+                    data-update-url="{{ url_for('admin.update_pm_route', pm_id=item.id) }}"
+                    data-delete-url="{{ url_for('admin.delete_pm_route', pm_id=item.id) }}"
+                    data-title="{{ item.title }}"
+                    data-asset-code="{{ item.asset_code }}"
+                    data-device-name="{{ item.device_name }}"
+                    data-technician="{{ item.technician }}"
+                    data-scheduled-date="{{ item.scheduled_date }}"
+                    data-frequency="{{ item.frequency }}"
+                    data-status="{{ item.status }}"
+                    data-cost="{{ item.cost or 0 }}"
+                    data-note="{{ item.checklist_note }}"
+                  >แก้ไข</button>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="8" class="empty-state">ยังไม่มีแผนบำรุงรักษาในเดือนนี้ — กด "+ เพิ่มแผน PM" เพื่อเริ่มต้น</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Month Action List below Calendar for quick completion -->
+{% if view_mode == 'calendar' and cal.rows %}
+  <div class="card card-pad">
+    <div class="card-header">
+      <h2 class="card-title">รายการแผน PM ประจำเดือน {{ cal.month_label }}</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>วันที่</th>
+            <th>รายการ</th>
+            <th>อุปกรณ์</th>
+            <th>ผู้รับผิดชอบ</th>
+            <th>รอบ</th>
+            <th>สถานะ</th>
+            <th class="td-actions">ดำเนินการ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in cal.rows %}
+            <tr>
+              <td class="cell-code">{{ item.scheduled_date }}</td>
+              <td class="cell-primary">{{ item.title }}</td>
+              <td>{{ item.asset_code or item.device_name or '-' }}</td>
+              <td>{{ item.technician or '-' }}</td>
+              <td>{{ item.frequency }}</td>
+              <td>
+                <span class="badge {{ 'tone-emerald' if item.display_status == 'ตรวจเช็คแล้ว' else ('tone-rose' if item.display_status == 'เกินกำหนด' else 'tone-sky') }}">
+                  {{ item.display_status }}
+                </span>
+              </td>
+              <td class="td-actions">
+                {% if item.status != 'ตรวจเช็คแล้ว' %}
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-success"
+                    data-complete-pm
+                    data-complete-url="{{ url_for('admin.complete_pm_route', pm_id=item.id) }}"
+                    data-title="{{ item.title }}"
+                    data-frequency="{{ item.frequency }}"
+                    data-cost="{{ item.cost or 0 }}"
+                    data-note="{{ item.checklist_note }}"
+                  >บันทึกตรวจเสร็จ</button>
+                {% else %}
+                  <span class="text-xs text-emerald">เสร็จเมื่อ {{ item.completed_at or item.updated_at }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+<!-- Modal: Create PM -->
+<div id="createPmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="createPmHeading">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="createPmHeading" class="modal-title">สร้างแผนบำรุงรักษา (PM)</h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('admin.create_pm_route') }}" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path.rstrip('?') }}">
+      <div class="form-group col-span-full">
+        <label class="form-label">ชื่องานบำรุงรักษา <span class="req">*</span></label>
+        <input name="title" required maxlength="180" class="form-control" placeholder="เช่น ตรวจเช็คทำความสะอาดเซิร์ฟเวอร์และ UPS">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันที่กำหนดการ <span class="req">*</span></label>
+        <input id="createPmDate" type="date" name="scheduled_date" required value="{{ cal.today_iso }}" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">รอบการตรวจเช็ค</label>
+        <select name="frequency" class="form-control">
+          {% for f in PM_FREQUENCIES %}
+            <option value="{{ f }}">{{ f }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">รหัสอุปกรณ์ (เชื่อมทะเบียน)</label>
+        <input name="asset_code" list="pmAssetOptions" maxlength="60" class="form-control" placeholder="เช่น SVR-01">
+        <datalist id="pmAssetOptions">
+          {% for a in asset_options %}
+            <option value="{{ a.asset_code }}">{{ a.name }}</option>
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ชื่ออุปกรณ์ / พื้นที่</label>
+        <input name="device_name" maxlength="150" class="form-control" placeholder="เช่น Server ห้อง Data Center">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ผู้รับผิดชอบ</label>
+        <input name="technician" list="pmTechList" maxlength="100" class="form-control">
+        <datalist id="pmTechList">
+          {% for t in technicians %}<option value="{{ t }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label class="form-label">งบประมาณ / ค่าใช้จ่าย (บาท)</label>
+        <input type="number" step="0.01" min="0" name="cost" value="0" class="form-control">
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">รายการตรวจเช็ค (Checklist)</label>
+        <textarea name="checklist_note" rows="3" maxlength="1500" class="form-control" placeholder="เช่น ตรวจอุณหภูมิ, อัปเดตแพตช์, ทดสอบ Backup"></textarea>
+      </div>
+      <div class="modal-footer col-span-full">
+        <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">สร้างแผน PM</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Edit PM -->
+<div id="editPmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editPmHeading">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="editPmHeading" class="modal-title">แก้ไขแผนบำรุงรักษา</h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <form id="editPmForm" method="post" action="#" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path.rstrip('?') }}">
+      <div class="form-group col-span-full">
+        <label class="form-label">ชื่องานบำรุงรักษา <span class="req">*</span></label>
+        <input id="editPmTitle" name="title" required maxlength="180" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันที่กำหนดการ <span class="req">*</span></label>
+        <input id="editPmDate" type="date" name="scheduled_date" required class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานะ</label>
+        <select id="editPmStatus" name="status" class="form-control">
+          <option value="ยังไม่ถึงกำหนด">ยังไม่ถึงกำหนด</option>
+          <option value="ตรวจเช็คแล้ว">ตรวจเช็คแล้ว</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">รอบการตรวจเช็ค</label>
+        <select id="editPmFreq" name="frequency" class="form-control">
+          {% for f in PM_FREQUENCIES %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ค่าใช้จ่าย (บาท)</label>
+        <input id="editPmCost" type="number" step="0.01" min="0" name="cost" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">รหัสอุปกรณ์</label>
+        <input id="editPmAsset" name="asset_code" list="pmAssetOptions" maxlength="60" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ชื่ออุปกรณ์</label>
+        <input id="editPmDevice" name="device_name" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">ผู้รับผิดชอบ</label>
+        <input id="editPmTech" name="technician" list="pmTechList" maxlength="100" class="form-control">
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">บันทึกการตรวจเช็ค</label>
+        <textarea id="editPmNote" name="checklist_note" rows="3" maxlength="1500" class="form-control"></textarea>
+      </div>
+      <div class="modal-footer col-span-full flex-between">
+        <div>
+          <button type="submit" form="deletePmForm" class="btn btn-sm btn-soft-danger">ลบแผนนี้</button>
+        </div>
+        <div class="flex-gap">
+          <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึกการแก้ไข</button>
+        </div>
+      </div>
+    </form>
+    <form id="deletePmForm" method="post" action="#" data-confirm="ยืนยันการลบแผนบำรุงรักษานี้?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path.rstrip('?') }}">
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Complete PM -->
+<div id="completePmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="completePmHeading">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="completePmHeading" class="modal-title">บันทึกผลตรวจเช็ค PM</h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <p class="text-sm mb-4">รายการ: <strong id="completePmTitle"></strong></p>
+    <form id="completePmForm" method="post" action="#" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path.rstrip('?') }}">
+      <div class="form-group col-span-full">
+        <label class="form-label">ค่าใช้จ่ายในการตรวจเช็ค (บาท)</label>
+        <input id="completePmCost" type="number" step="0.01" min="0" name="cost" class="form-control">
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">ผลการตรวจเช็ค / หมายเหตุ</label>
+        <textarea id="completePmNote" name="checklist_note" rows="3" maxlength="1500" class="form-control" placeholder="บันทึกสภาพอุปกรณ์หลังตรวจเช็ค"></textarea>
+      </div>
+      <div id="completePmNextWrap" class="col-span-full">
+        <label class="checkbox-row">
+          <input id="completePmNextCheck" type="checkbox" name="create_next" value="1" checked>
+          <span>สร้างตารางบำรุงรักษารอบถัดไปอัตโนมัติตามรอบที่กำหนด</span>
+        </label>
+      </div>
+      <div class="modal-footer col-span-full">
+        <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-success">ยืนยันตรวจเช็คเสร็จสิ้น</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

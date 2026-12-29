@@ -1,0 +1,179 @@
+import logging
+import secrets
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+from flask import current_app, g
+from werkzeug.security import generate_password_hash
+
+logger = logging.getLogger(__name__)
+
+SCHEMA_SQL = """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'technician' CHECK (role IN ('admin', 'technician')),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'อื่นๆ',
+    brand_model TEXT NOT NULL DEFAULT '',
+    serial_number TEXT NOT NULL DEFAULT '',
+    department TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    purchase_date TEXT NOT NULL DEFAULT '',
+    warranty_expiry TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'ใช้งานปกติ',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_no TEXT NOT NULL UNIQUE,
+    requester_name TEXT NOT NULL,
+    contact TEXT NOT NULL DEFAULT '',
+    department TEXT NOT NULL DEFAULT '',
+    device TEXT NOT NULL,
+    asset_code TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    problem TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'ปกติ',
+    status TEXT NOT NULL DEFAULT 'แจ้งซ่อม',
+    technician TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    repair_cost REAL NOT NULL DEFAULT 0.0,
+    date_reported TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT NOT NULL DEFAULT '',
+    synced_to_sheet INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS pm_schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    asset_code TEXT NOT NULL DEFAULT '',
+    device_name TEXT NOT NULL DEFAULT '',
+    technician TEXT NOT NULL DEFAULT '',
+    scheduled_date TEXT NOT NULL,
+    frequency TEXT NOT NULL DEFAULT 'ครั้งเดียว',
+    status TEXT NOT NULL DEFAULT 'ยังไม่ถึงกำหนด' CHECK (status IN ('ยังไม่ถึงกำหนด', 'ตรวจเช็คแล้ว')),
+    checklist_note TEXT NOT NULL DEFAULT '',
+    completed_at TEXT NOT NULL DEFAULT '',
+    cost REAL NOT NULL DEFAULT 0.0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    ip_address TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status);
+CREATE INDEX IF NOT EXISTS idx_tickets_priority ON tickets(priority);
+CREATE INDEX IF NOT EXISTS idx_tickets_asset_code ON tickets(asset_code);
+CREATE INDEX IF NOT EXISTS idx_tickets_date_reported ON tickets(date_reported DESC);
+CREATE INDEX IF NOT EXISTS idx_tickets_technician ON tickets(technician);
+CREATE INDEX IF NOT EXISTS idx_assets_department ON assets(department);
+CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status);
+CREATE INDEX IF NOT EXISTS idx_pm_scheduled_date ON pm_schedules(scheduled_date);
+CREATE INDEX IF NOT EXISTS idx_pm_asset_code ON pm_schedules(asset_code);
+CREATE INDEX IF NOT EXISTS idx_logs_created_at ON activity_logs(created_at DESC);
+"""
+
+
+def now_iso() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def get_db() -> sqlite3.Connection:
+    if "db" not in g:
+        db_path = Path(current_app.config["DATABASE_PATH"])
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(db_path), timeout=15)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("PRAGMA foreign_keys = ON;")
+        g.db = conn
+    return g.db
+
+
+def close_db(_exc=None) -> None:
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def init_db(app) -> None:
+    db_path = Path(app.config["DATABASE_PATH"])
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path), timeout=15)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode = WAL;")
+        conn.executescript(SCHEMA_SQL)
+
+        # Seed initial admin user ONLY if users table is empty
+        row = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
+        if row["cnt"] == 0:
+            username = app.config.get("ADMIN_USERNAME", "admin")
+            display_name = app.config.get("ADMIN_DISPLAY_NAME", "ผู้ดูแลระบบ")
+            raw_password = app.config.get("ADMIN_PASSWORD", "")
+            must_change = 0
+            if not raw_password:
+                raw_password = secrets.token_urlsafe(12)
+                must_change = 1
+                logger.warning(
+                    "Bootstrap admin account created. username='%s' temporary_password='%s' "
+                    "(set ADMIN_PASSWORD in .env or change password immediately after login)",
+                    username,
+                    raw_password,
+                )
+            conn.execute(
+                """
+                INSERT INTO users (username, display_name, password_hash, role, is_active, must_change_password, created_at)
+                VALUES (?, ?, ?, 'admin', 1, ?, ?)
+                """,
+                (username, display_name, generate_password_hash(raw_password), must_change, now_iso()),
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def log_activity(
+    actor: str,
+    action: str,
+    target_type: str,
+    target_id: str = "",
+    detail: str = "",
+    ip_address: str = "",
+    db: sqlite3.Connection | None = None,
+) -> None:
+    conn = db or get_db()
+    conn.execute(
+        """
+        INSERT INTO activity_logs (actor, action, target_type, target_id, detail, ip_address, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (actor, action, target_type, str(target_id), detail, ip_address, now_iso()),
+    )

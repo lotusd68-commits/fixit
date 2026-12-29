@@ -1,0 +1,35 @@
+{% extends "base_admin.html" %}
+{% block title %}ตั้งค่าบัญชีและรหัสผ่าน — IT Repair{% endblock %}
+
+{% block content %}
+<div class="container-sm">
+  <div class="card card-pad-lg">
+    <h1 class="page-title">ตั้งค่าบัญชีและความปลอดภัย</h1>
+    <p class="page-subtitle mt-2">
+      บัญชี: <strong>{{ session.get('username') }}</strong> ({{ session.get('display_name') }}) · สิทธิ์: {{ session.get('user_role') }}
+    </p>
+
+    <form method="post" action="{{ url_for('admin.account') }}" class="mt-6" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group mb-4">
+        <label class="form-label" for="curPw">รหัสผ่านปัจจุบัน <span class="req">*</span></label>
+        <input id="curPw" type="password" name="current_password" required autocomplete="current-password" class="form-control">
+      </div>
+
+      <div class="form-group mb-4">
+        <label class="form-label" for="newPw">รหัสผ่านใหม่ <span class="req">*</span></label>
+        <input id="newPw" type="password" name="new_password" required minlength="8" autocomplete="new-password" class="form-control">
+        <span class="form-hint">ความยาวอย่างน้อย 8 ตัวอักษร และต้องมีทั้งตัวอักษรและตัวเลขผสมกัน</span>
+      </div>
+
+      <div class="form-group mb-6">
+        <label class="form-label" for="confirmPw">ยืนยันรหัสผ่านใหม่ <span class="req">*</span></label>
+        <input id="confirmPw" type="password" name="confirm_password" required minlength="8" autocomplete="new-password" class="form-control">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">บันทึกรหัสผ่านใหม่</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

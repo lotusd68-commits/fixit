@@ -1,0 +1,228 @@
+{% extends "base_admin.html" %}
+{% block title %}ภาพรวมงานซ่อม — IT Repair{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">ภาพรวมระบบแจ้งซ่อม</h1>
+    <p class="page-subtitle">สรุปสถานะงานซ่อม ภาระงานช่าง แผน PM และค่าใช้จ่ายทั้งหมดแบบเรียลไทม์</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('admin.tickets') }}" class="btn btn-primary">จัดการงานซ่อมทั้งหมด</a>
+    <a href="{{ url_for('admin.reports') }}" class="btn btn-outline">เปิดศูนย์รายงาน</a>
+  </div>
+</div>
+
+<!-- Executive Summary Row -->
+<div class="grid-4 mb-6">
+  <a href="{{ url_for('admin.tickets') }}" class="kpi-card">
+    <div>
+      <div class="kpi-label">งานซ่อมทั้งหมด</div>
+      <div class="kpi-value">{{ data.total }}</div>
+      <div class="kpi-sub">อัตราปิดงาน {{ data.completion_rate }}%</div>
+    </div>
+    <span class="kpi-badge tone-sky">{{ data.total }}</span>
+  </a>
+
+  <a href="{{ url_for('admin.tickets', status='__open__') }}" class="kpi-card">
+    <div>
+      <div class="kpi-label">งานที่กำลังค้างอยู่</div>
+      <div class="kpi-value">{{ data.open_count }}</div>
+      <div class="kpi-sub">ยังไม่ปิดงาน / ไม่ยกเลิก</div>
+    </div>
+    <span class="kpi-badge tone-amber">{{ data.open_count }}</span>
+  </a>
+
+  <a href="{{ url_for('admin.maintenance', status='เกินกำหนด') }}" class="kpi-card">
+    <div>
+      <div class="kpi-label">แผน PM เกินกำหนด</div>
+      <div class="kpi-value">{{ overdue_pms | length }}</div>
+      <div class="kpi-sub">ต้องเร่งตรวจเช็ค</div>
+    </div>
+    <span class="kpi-badge {{ 'tone-rose' if overdue_pms else 'tone-emerald' }}">{{ overdue_pms | length }}</span>
+  </a>
+
+  <a href="{{ url_for('admin.reports', type='costs') }}" class="kpi-card">
+    <div>
+      <div class="kpi-label">ค่าซ่อมและ PM สะสม</div>
+      <div class="kpi-value">{{ '{:,.0f}'.format(data.total_cost) }} ฿</div>
+      <div class="kpi-sub">ซ่อม {{ '{:,.0f}'.format(data.ticket_cost_total) }} | PM {{ '{:,.0f}'.format(data.pm_cost_total) }}</div>
+    </div>
+    <span class="kpi-badge tone-emerald">฿</span>
+  </a>
+</div>
+
+<!-- 8 Status Breakdown Cards (Clickable to filter tickets!) -->
+{% set status_tones = {
+  'แจ้งซ่อม': 'tone-amber',
+  'รอตรวจสอบ': 'tone-sky',
+  'ดำเนินการ': 'tone-blue',
+  'ส่งซ่อม / เคลม': 'tone-purple',
+  'รอผู้แจ้งดำเนินการ': 'tone-fuchsia',
+  'รอส่งมอบ': 'tone-orange',
+  'สำเร็จ': 'tone-emerald',
+  'ยกเลิก': 'tone-rose'
+} %}
+<div class="grid-4 mb-6">
+  {% for st in STATUSES %}
+    <a href="{{ url_for('admin.tickets', status=st) }}" class="kpi-card">
+      <div>
+        <div class="kpi-label">{{ st }}</div>
+        <div class="kpi-value">{{ data.counts.get(st, 0) }}</div>
+      </div>
+      <span class="kpi-badge {{ status_tones.get(st, 'tone-sky') }}">{{ data.counts.get(st, 0) }}</span>
+    </a>
+  {% endfor %}
+</div>
+
+<!-- Complete 8-status Tech Table + Status Doughnut -->
+<div class="grid-dashboard-main mb-6">
+  <div class="card card-pad">
+    <div class="card-header">
+      <h2 class="card-title">สถานะงานซ่อมแยกตามผู้ดำเนินการ (ครบทั้ง 8 สถานะ)</h2>
+      <a href="{{ url_for('admin.reports', type='workload') }}" class="text-xs text-sky font-semibold">ดูรายงานละเอียด →</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ผู้ดำเนินการ</th>
+            <th class="td-center">แจ้งซ่อม</th>
+            <th class="td-center">รอตรวจ</th>
+            <th class="td-center">ดำเนินการ</th>
+            <th class="td-center">ส่งซ่อม</th>
+            <th class="td-center">รอผู้แจ้ง</th>
+            <th class="td-center">รอส่งมอบ</th>
+            <th class="td-center">สำเร็จ</th>
+            <th class="td-center">ยกเลิก</th>
+            <th class="td-center">รวม</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tech, st in data.tech_stats.items() %}
+            <tr>
+              <td class="cell-code">
+                <a href="{{ url_for('admin.tickets', technician='__unassigned__' if tech == 'ยังไม่ระบุช่าง' else tech) }}">{{ tech }}</a>
+              </td>
+              <td class="td-center">{{ st['แจ้งซ่อม'] }}</td>
+              <td class="td-center">{{ st['รอตรวจสอบ'] }}</td>
+              <td class="td-center">{{ st['ดำเนินการ'] }}</td>
+              <td class="td-center">{{ st['ส่งซ่อม / เคลม'] }}</td>
+              <td class="td-center">{{ st['รอผู้แจ้งดำเนินการ'] }}</td>
+              <td class="td-center">{{ st['รอส่งมอบ'] }}</td>
+              <td class="td-center font-semibold text-emerald">{{ st['สำเร็จ'] }}</td>
+              <td class="td-center text-rose">{{ st['ยกเลิก'] }}</td>
+              <td class="td-center font-semibold">{{ st['_total'] }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="10" class="empty-state">ยังไม่มีข้อมูลงานซ่อมในระบบ</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <div class="card-header">
+      <h2 class="card-title">สัดส่วนสถานะงานซ่อม</h2>
+    </div>
+    <div class="chart-host" data-chart="doughnut" data-source-id="dashboardChartData" data-source-key="status"></div>
+  </div>
+</div>
+
+<!-- Device Stats & Monthly Trend Charts -->
+<div class="grid-2 mb-6">
+  <div class="card card-pad">
+    <div class="card-header">
+      <h2 class="card-title">อุปกรณ์ที่แจ้งซ่อมบ่อย (Top 10)</h2>
+      <a href="{{ url_for('admin.reports', type='devices') }}" class="text-xs text-sky font-semibold">ดูทั้งหมด →</a>
+    </div>
+    <div class="chart-host" data-chart="bar" data-source-id="dashboardChartData" data-source-key="devices" data-color="#0ea5e9"></div>
+  </div>
+
+  <div class="card card-pad">
+    <div class="card-header">
+      <h2 class="card-title">แนวโน้มการแจ้งซ่อม 6 เดือนล่าสุด</h2>
+      <a href="{{ url_for('admin.reports', type='summary') }}" class="text-xs text-sky font-semibold">สรุปรายเดือน →</a>
+    </div>
+    <div class="chart-host" data-chart="bar" data-source-id="dashboardChartData" data-source-key="monthly" data-color="#10b981"></div>
+  </div>
+</div>
+
+<!-- Overdue PM & Recent Activity -->
+<div class="grid-2">
+  <div class="card card-pad">
+    <div class="card-header">
+      <h2 class="card-title">แจ้งเตือนแผน PM เกินกำหนด</h2>
+      <a href="{{ url_for('admin.maintenance') }}" class="text-xs text-sky font-semibold">ไปปฏิทิน PM →</a>
+    </div>
+    {% if overdue_pms %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>กำหนดการ</th>
+              <th>รายการ PM</th>
+              <th>ผู้รับผิดชอบ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pm in overdue_pms[:6] %}
+              <tr>
+                <td><span class="badge tone-rose">{{ pm.scheduled_date }}</span></td>
+                <td>
+                  <div class="cell-primary">{{ pm.title }}</div>
+                  <div class="cell-sub">{{ pm.asset_code or pm.device_name or '-' }}</div>
+                </td>
+                <td>{{ pm.technician or '-' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">ไม่มีแผนบำรุงรักษาที่เกินกำหนด</div>
+    {% endif %}
+  </div>
+
+  <div class="card card-pad">
+    <div class="card-header">
+      <h2 class="card-title">กิจกรรมล่าสุดในระบบ</h2>
+      <a href="{{ url_for('admin.reports', type='logs') }}" class="text-xs text-sky font-semibold">ดู System Log →</a>
+    </div>
+    {% if data.recent_logs %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>เวลา</th>
+              <th>ผู้ดำเนินการ</th>
+              <th>กิจกรรม</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in data.recent_logs %}
+              <tr>
+                <td class="text-xs text-muted">{{ log.created_at }}</td>
+                <td class="font-semibold">{{ log.actor }}</td>
+                <td>
+                  <div>{{ log.action }} <span class="text-sky">{{ log.target_id }}</span></div>
+                  {% if log.detail %}<div class="cell-sub text-truncate">{{ log.detail }}</div>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">ยังไม่มีบันทึกกิจกรรม</div>
+    {% endif %}
+  </div>
+</div>
+
+<script type="application/json" id="dashboardChartData">{{ chart_payload | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+{% endblock %}

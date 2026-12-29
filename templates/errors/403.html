@@ -1,0 +1,13 @@
+{% extends "base_public.html" %}
+{% block title %}403 — ไม่มีสิทธิ์เข้าถึง{% endblock %}
+{% block content %}
+<div class="container-sm">
+  <div class="card card-pad-lg td-center">
+    <h1 class="page-title">403 — ปฏิเสธการเข้าถึง</h1>
+    <p class="page-subtitle mt-2">{{ message or 'คำขอไม่ผ่านการตรวจสอบความปลอดภัย (CSRF) หรือคุณไม่มีสิทธิ์เข้าถึงหน้านี้' }}</p>
+    <div class="mt-6">
+      <a href="{{ url_for('public.home') }}" class="btn btn-primary">กลับหน้าหลัก</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

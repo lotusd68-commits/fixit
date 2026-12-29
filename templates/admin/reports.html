@@ -1,0 +1,322 @@
+{% extends "base_admin.html" %}
+{% block title %}รายงาน: {{ report.meta.title }} — IT Repair{% endblock %}
+
+{% block content %}
+<div class="page-header no-print">
+  <div>
+    <h1 class="page-title">ศูนย์รวมรายงาน</h1>
+    <p class="page-subtitle">เลือกประเภทรายงาน กรองช่วงวันที่ พิมพ์เอกสาร หรือส่งออกเป็นไฟล์ CSV (รองรับภาษาไทยใน Excel)</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('admin.export_report_csv', type=report.key, date_from=date_from, date_to=date_to) }}" class="btn btn-outline">ดาวน์โหลด CSV</a>
+    <button type="button" class="btn btn-primary" data-print-page>พิมพ์รายงานนี้</button>
+  </div>
+</div>
+
+<!-- 8 Real Report Selector Cards -->
+<div class="report-grid no-print">
+  {% for item in catalog %}
+    <a href="{{ url_for('admin.reports', type=item.key, date_from=date_from, date_to=date_to) }}" class="report-card {{ 'active' if report.key == item.key }}">
+      <div class="report-card-top">
+        <span class="report-card-title">{{ item.title }}</span>
+        <span class="badge tone-sky">{{ item.badge }}</span>
+      </div>
+      <p class="report-card-desc">{{ item.desc }}</p>
+    </a>
+  {% endfor %}
+</div>
+
+<!-- Date Range Filter -->
+<form method="get" action="{{ url_for('admin.reports') }}" class="filter-bar no-print">
+  <input type="hidden" name="type" value="{{ report.key }}">
+  <div class="filter-row">
+    <div class="filter-field">
+      <label class="form-label text-xs" for="repFrom">ตั้งแต่วันที่</label>
+      <input id="repFrom" type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+    </div>
+    <div class="filter-field">
+      <label class="form-label text-xs" for="repTo">ถึงวันที่</label>
+      <input id="repTo" type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+    </div>
+    <div class="flex-gap">
+      <button type="submit" class="btn btn-sm btn-primary">แสดงรายงาน</button>
+      <a href="{{ url_for('admin.reports', type=report.key) }}" class="btn btn-sm btn-outline">ทั้งหมด</a>
+    </div>
+  </div>
+</form>
+
+<!-- Printable Official Header -->
+<div class="print-only mb-4">
+  <h2>รายงาน{{ report.meta.title }} — ระบบแจ้งซ่อมและบำรุงรักษาอุปกรณ์ไอที</h2>
+  <p>ช่วงข้อมูล: {{ date_from or 'เริ่มต้น' }} ถึง {{ date_to or 'ปัจจุบัน' }} | พิมพ์เมื่อ: {{ printed_at }} โดย {{ session.get('display_name') }}</p>
+</div>
+
+<!-- Report Summary Strip -->
+<div class="grid-4 mb-6">
+  {% for card in report.summary_cards %}
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">{{ card.label }}</div>
+        <div class="kpi-value">{{ card.value }}</div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Optional Chart for Visual Reports -->
+{% if report.chart_data %}
+  <div class="card card-pad mb-6 no-print">
+    <div class="card-header">
+      <h2 class="card-title">กราฟสรุป: {{ report.meta.title }}</h2>
+    </div>
+    <div class="chart-host" data-chart="bar" data-source-id="reportChartData" data-color="#0ea5e9"></div>
+    <script type="application/json" id="reportChartData">{{ report.chart_data | tojson }}</script>
+  </div>
+{% endif %}
+
+<!-- Rendered Report Table -->
+<div class="card card-pad">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">รายงาน: {{ report.meta.title }}</h2>
+      <p class="card-muted">{{ report.meta.desc }}</p>
+    </div>
+    <span class="text-xs text-muted">{{ report.rows | length }} แถวข้อมูล</span>
+  </div>
+
+  <div class="table-wrap">
+    {% if report.key == 'workload' %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ผู้ดำเนินการ</th>
+            {% for st in report.statuses %}<th class="td-center">{{ st }}</th>{% endfor %}
+            <th class="td-center">รวม</th>
+            <th class="td-num">สำเร็จ (%)</th>
+            <th class="td-num">ค่าซ่อม (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="cell-primary">{{ r.technician }}</td>
+              {% for st in report.statuses %}<td class="td-center">{{ r.counts[st] }}</td>{% endfor %}
+              <td class="td-center font-semibold">{{ r.total }}</td>
+              <td class="td-num font-semibold text-emerald">{{ r.rate }}%</td>
+              <td class="td-num">{{ '{:,.2f}'.format(r.cost) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="12" class="empty-state">ไม่มีข้อมูลในช่วงเวลาที่เลือก</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif report.key == 'pm' %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>วันที่กำหนด</th>
+            <th>แผนงาน PM</th>
+            <th>รหัสอุปกรณ์</th>
+            <th>ผู้รับผิดชอบ</th>
+            <th>รอบ</th>
+            <th>สถานะ</th>
+            <th class="td-num">ค่าใช้จ่าย (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="cell-code">{{ r.scheduled_date }}</td>
+              <td class="cell-primary">{{ r.title }}</td>
+              <td>{{ r.asset_code or r.device_name or '-' }}</td>
+              <td>{{ r.technician or '-' }}</td>
+              <td>{{ r.frequency }}</td>
+              <td><span class="badge {{ 'tone-emerald' if r.display_status == 'ตรวจเช็คแล้ว' else ('tone-rose' if r.display_status == 'เกินกำหนด' else 'tone-sky') }}">{{ r.display_status }}</span></td>
+              <td class="td-num">{{ '{:,.2f}'.format(r.cost or 0) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="empty-state">ไม่มีแผนบำรุงรักษาในช่วงเวลาที่เลือก</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif report.key == 'assets' %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>รหัสอุปกรณ์</th>
+            <th>ชื่ออุปกรณ์</th>
+            <th>หมวดหมู่</th>
+            <th>หน่วยงาน / สถานที่</th>
+            <th>สถานะ</th>
+            <th class="td-center">ซ่อม (ครั้ง)</th>
+            <th class="td-num">ค่าใช้จ่ายสะสม (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="cell-code">{{ r.asset_code }}</td>
+              <td class="cell-primary">{{ r.name }}</td>
+              <td>{{ r.category }}</td>
+              <td>{{ r.department or '-' }} / {{ r.location or '-' }}</td>
+              <td>{{ r.status }}</td>
+              <td class="td-center">{{ r.repair_count }}</td>
+              <td class="td-num">{{ '{:,.2f}'.format((r.repair_cost or 0) + (r.pm_cost or 0)) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="empty-state">ยังไม่มีข้อมูลอุปกรณ์ในทะเบียน</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif report.key == 'summary' %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>เดือน</th>
+            <th class="td-center">แจ้งทั้งหมด</th>
+            <th class="td-center">ค้างดำเนินการ</th>
+            <th class="td-center">สำเร็จ</th>
+            <th class="td-center">ยกเลิก</th>
+            <th class="td-num">อัตราสำเร็จ</th>
+            <th class="td-num">ค่าซ่อมรวม (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="cell-code">{{ r.ym }}</td>
+              <td class="td-center font-semibold">{{ r.total }}</td>
+              <td class="td-center">{{ r.open }}</td>
+              <td class="td-center text-emerald font-semibold">{{ r.completed }}</td>
+              <td class="td-center text-rose">{{ r.cancelled }}</td>
+              <td class="td-num">{{ r.rate }}%</td>
+              <td class="td-num">{{ '{:,.2f}'.format(r.cost) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="empty-state">ไม่มีข้อมูลในช่วงเวลาที่เลือก</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif report.key == 'priority' %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ระดับความเร่งด่วน</th>
+            <th class="td-center">จำนวนทั้งหมด</th>
+            <th class="td-num">สัดส่วน (%)</th>
+            <th class="td-center">ค้างอยู่</th>
+            <th class="td-center">สำเร็จ</th>
+            <th class="td-center">ยกเลิก</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="cell-primary">{{ r.priority }}</td>
+              <td class="td-center font-semibold">{{ r.total }}</td>
+              <td class="td-num">{{ r.percent }}%</td>
+              <td class="td-center">{{ r.open }}</td>
+              <td class="td-center text-emerald font-semibold">{{ r.completed }}</td>
+              <td class="td-center text-rose">{{ r.cancelled }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif report.key == 'devices' %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>อุปกรณ์</th>
+            <th class="td-center">จำนวนครั้งที่แจ้งซ่อม</th>
+            <th class="td-num">สัดส่วน (%)</th>
+            <th class="td-center">ซ่อมสำเร็จ</th>
+            <th class="td-num">ค่าซ่อมรวม (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="cell-primary">{{ r.device }}</td>
+              <td class="td-center font-semibold">{{ r.total }}</td>
+              <td class="td-num">{{ r.percent }}%</td>
+              <td class="td-center text-emerald">{{ r.completed }}</td>
+              <td class="td-num">{{ '{:,.2f}'.format(r.cost) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="empty-state">ไม่มีข้อมูลอุปกรณ์ในช่วงเวลาที่เลือก</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif report.key == 'costs' %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>วันที่</th>
+            <th>ประเภท</th>
+            <th>เลขอ้างอิง</th>
+            <th>รายการ</th>
+            <th>หน่วยงาน</th>
+            <th>ผู้ดำเนินการ</th>
+            <th class="td-num">จำนวนเงิน (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="text-xs text-muted">{{ r.date }}</td>
+              <td><span class="badge {{ 'tone-sky' if r.type == 'งานซ่อม' else 'tone-purple' }}">{{ r.type }}</span></td>
+              <td class="cell-code">{{ r.ref }}</td>
+              <td class="cell-primary">{{ r.item }}</td>
+              <td>{{ r.department }}</td>
+              <td>{{ r.technician }}</td>
+              <td class="td-num font-semibold">{{ '{:,.2f}'.format(r.amount) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="empty-state">ยังไม่มีรายการบันทึกค่าใช้จ่ายในช่วงเวลาที่เลือก</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% else %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>วันเวลา</th>
+            <th>ผู้ดำเนินการ</th>
+            <th>กิจกรรม</th>
+            <th>ประเภท</th>
+            <th>รหัสอ้างอิง</th>
+            <th>รายละเอียด</th>
+            <th>IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td class="text-xs text-muted">{{ r.created_at }}</td>
+              <td class="cell-primary">{{ r.actor }}</td>
+              <td>{{ r.action }}</td>
+              <td><span class="badge tone-slate">{{ r.target_type }}</span></td>
+              <td class="cell-code">{{ r.target_id or '-' }}</td>
+              <td>{{ r.detail or '-' }}</td>
+              <td class="text-xs text-muted">{{ r.ip_address or '-' }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="empty-state">ยังไม่มีบันทึกกิจกรรมในระบบ</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+{% endblock %}

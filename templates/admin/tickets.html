@@ -1,0 +1,317 @@
+{% extends "base_admin.html" %}
+{% block title %}ข้อมูลงานซ่อม — IT Repair{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">ข้อมูลงานซ่อม</h1>
+    <p class="page-subtitle">จัดการสถานะ มอบหมายช่าง บันทึกการซ่อมและค่าใช้จ่าย ({{ result.total }} รายการ)</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-primary" data-modal-open="createTicketModal">+ เพิ่มใบงานซ่อม</button>
+    <a href="{{ url_for('admin.export_tickets_csv', **filters) }}" class="btn btn-outline">Export CSV</a>
+    {% if sheets_configured %}
+      <form method="post" action="{{ url_for('admin.sync_pull') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-soft">ดึงจาก Google Sheets</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.sync_push') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline">ส่งขึ้น Sheets</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Server-side Filters -->
+<form method="get" action="{{ url_for('admin.tickets') }}" class="filter-bar">
+  <div class="filter-row">
+    <div class="filter-field-lg">
+      <label class="form-label text-xs" for="filterQ">ค้นหา</label>
+      <input id="filterQ" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="เลขที่งาน, ผู้แจ้ง, หน่วยงาน, อุปกรณ์, อาการเสีย...">
+    </div>
+    <div class="filter-field">
+      <label class="form-label text-xs" for="filterStatus">สถานะ</label>
+      <select id="filterStatus" name="status" class="form-control form-control-sm">
+        <option value="">ทุกสถานะ</option>
+        <option value="__open__" {{ 'selected' if filters.status == '__open__' }}>เฉพาะงานค้างอยู่</option>
+        {% for st in STATUSES %}
+          <option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="form-label text-xs" for="filterPriority">ความเร่งด่วน</label>
+      <select id="filterPriority" name="priority" class="form-control form-control-sm">
+        <option value="">ทุกระดับ</option>
+        {% for pr in PRIORITIES %}
+          <option value="{{ pr }}" {{ 'selected' if filters.priority == pr }}>{{ pr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="form-label text-xs" for="filterTech">ผู้ดำเนินการ</label>
+      <select id="filterTech" name="technician" class="form-control form-control-sm">
+        <option value="">ทุกคน</option>
+        <option value="__unassigned__" {{ 'selected' if filters.technician == '__unassigned__' }}>ยังไม่ระบุช่าง</option>
+        {% for tech in technicians %}
+          <option value="{{ tech }}" {{ 'selected' if filters.technician == tech }}>{{ tech }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex-gap">
+      <button type="submit" class="btn btn-sm btn-primary">กรองข้อมูล</button>
+      <a href="{{ url_for('admin.tickets') }}" class="btn btn-sm btn-outline">ล้างตัวกรอง</a>
+    </div>
+  </div>
+</form>
+
+{% set status_tones = {
+  'แจ้งซ่อม': 'tone-amber',
+  'รอตรวจสอบ': 'tone-sky',
+  'ดำเนินการ': 'tone-blue',
+  'ส่งซ่อม / เคลม': 'tone-purple',
+  'รอผู้แจ้งดำเนินการ': 'tone-fuchsia',
+  'รอส่งมอบ': 'tone-orange',
+  'สำเร็จ': 'tone-emerald',
+  'ยกเลิก': 'tone-rose'
+} %}
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>เลขที่งาน / วันที่</th>
+          <th>ผู้แจ้ง / หน่วยงาน</th>
+          <th>อุปกรณ์ / อาการเสีย</th>
+          <th>ความเร่งด่วน</th>
+          <th>ผู้ดำเนินการ</th>
+          <th>สถานะ</th>
+          <th class="td-num">ค่าซ่อม (฿)</th>
+          <th class="td-actions">จัดการ</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in result.rows %}
+          <tr>
+            <td>
+              <div class="cell-code">{{ t.ticket_no }}</div>
+              <div class="cell-sub">{{ t.date_reported }}</div>
+            </td>
+            <td>
+              <div class="cell-primary">{{ t.requester_name }}</div>
+              <div class="cell-sub">{{ t.department or '-' }}{% if t.location %} · {{ t.location }}{% endif %}</div>
+            </td>
+            <td>
+              <div class="cell-primary">{{ t.device }} {% if t.asset_code %}<span class="text-xs text-sky">({{ t.asset_code }})</span>{% endif %}</div>
+              <div class="cell-sub text-truncate">{{ t.problem }}</div>
+            </td>
+            <td>
+              <span class="badge {{ 'tone-rose' if t.priority == 'เร่งด่วนมาก' else ('tone-amber' if t.priority == 'เร่งด่วน' else 'tone-emerald') }}">
+                {{ t.priority }}
+              </span>
+            </td>
+            <td>{{ t.technician or '-' }}</td>
+            <td>
+              <span class="badge {{ status_tones.get(t.status, 'tone-sky') }}">{{ t.status }}</span>
+            </td>
+            <td class="td-num">{{ '{:,.2f}'.format(t.repair_cost or 0) }}</td>
+            <td class="td-actions">
+              <div class="flex-gap">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-view-ticket
+                  data-ticket-no="{{ t.ticket_no }}"
+                  data-date-reported="{{ t.date_reported }}"
+                  data-requester="{{ t.requester_name }}"
+                  data-contact="{{ t.contact }}"
+                  data-department="{{ t.department }}"
+                  data-location="{{ t.location }}"
+                  data-device="{{ t.device }}"
+                  data-asset-code="{{ t.asset_code }}"
+                  data-priority="{{ t.priority }}"
+                  data-status="{{ t.status }}"
+                  data-technician="{{ t.technician }}"
+                  data-cost="{{ t.repair_cost or 0 }}"
+                  data-problem="{{ t.problem }}"
+                  data-note="{{ t.note }}"
+                  data-completed-at="{{ t.completed_at }}"
+                >ดู</button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  data-edit-ticket
+                  data-ticket-no="{{ t.ticket_no }}"
+                  data-status="{{ t.status }}"
+                  data-technician="{{ t.technician }}"
+                  data-note="{{ t.note }}"
+                  data-cost="{{ t.repair_cost or 0 }}"
+                >อัปเดต</button>
+                {% if session.get('user_role') == 'admin' %}
+                  <form method="post" action="{{ url_for('admin.delete_ticket_route', ticket_no=t.ticket_no) }}" class="inline-form" data-confirm="ยืนยันการลบใบงานซ่อม {{ t.ticket_no }} ?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-soft-danger">ลบ</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="empty-state">ไม่พบรายการแจ้งซ่อมที่ตรงกับเงื่อนไข</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination-bar">
+    <span>แสดงหน้า {{ result.page }} จาก {{ result.pages }} (ทั้งหมด {{ result.total }} รายการ)</span>
+    <div class="pagination-pages">
+      <a class="page-btn {{ 'disabled' if result.page <= 1 }}" href="{{ url_for('admin.tickets', page=result.page - 1, **filters) }}">ก่อนหน้า</a>
+      {% for p in range(1, result.pages + 1) %}
+        {% if p == 1 or p == result.pages or (p >= result.page - 2 and p <= result.page + 2) %}
+          <a class="page-btn {{ 'active' if p == result.page }}" href="{{ url_for('admin.tickets', page=p, **filters) }}">{{ p }}</a>
+        {% endif %}
+      {% endfor %}
+      <a class="page-btn {{ 'disabled' if result.page >= result.pages }}" href="{{ url_for('admin.tickets', page=result.page + 1, **filters) }}">ถัดไป</a>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Edit Ticket -->
+<div id="editTicketModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editTicketHeading">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="editTicketHeading" class="modal-title">อัปเดตงานซ่อม <span id="editTicketLabel" class="text-sky"></span></h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('admin.update_ticket_route') }}" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="ticketNo" id="editTicketNo">
+      <input type="hidden" name="return_to" value="{{ request.full_path.rstrip('?') }}">
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="editTicketStatus">สถานะงานซ่อม</label>
+          <select id="editTicketStatus" name="status" class="form-control">
+            {% for st in STATUSES %}
+              <option value="{{ st }}">{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editTicketCost">ค่าใช้จ่าย / อะไหล่ (บาท)</label>
+          <input id="editTicketCost" type="number" step="0.01" min="0" name="repairCost" class="form-control" placeholder="0.00">
+        </div>
+        <div class="form-group col-span-full">
+          <label class="form-label" for="editTicketTech">ผู้ดำเนินการ (ช่างไอที)</label>
+          <input id="editTicketTech" name="technician" list="techNamesList" maxlength="100" class="form-control" placeholder="เลือกหรือพิมพ์ชื่อช่าง">
+          <datalist id="techNamesList">
+            {% for tech in technicians %}
+              <option value="{{ tech }}">
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="form-group col-span-full">
+          <label class="form-label" for="editTicketNote">สาเหตุ / วิธีแก้ไข / หมายเหตุ</label>
+          <textarea id="editTicketNote" name="note" rows="4" maxlength="2000" class="form-control" placeholder="ระบุผลการตรวจสอบ อะไหล่ที่เปลี่ยน หรือคำแนะนำให้ผู้แจ้ง"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">บันทึกข้อมูล</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: View Ticket Detail -->
+<div id="viewTicketModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="viewTicketHeading">
+  <div class="modal-box modal-box-lg">
+    <div class="modal-header">
+      <h3 id="viewTicketHeading" class="modal-title">รายละเอียดใบงาน <span id="viewTicketNo" class="text-sky"></span></h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <div class="info-grid">
+      <div class="info-tile"><span class="info-tile-label">วันที่แจ้งซ่อม</span><span id="viewTicketDate" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">สถานะปัจจุบัน</span><span id="viewTicketStatus" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">ผู้แจ้ง</span><span id="viewTicketRequester" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">ช่องทางติดต่อ</span><span id="viewTicketContact" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">หน่วยงาน</span><span id="viewTicketDept" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">สถานที่</span><span id="viewTicketLocation" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">อุปกรณ์</span><span id="viewTicketDevice" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">รหัสอุปกรณ์</span><span id="viewTicketAsset" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">ความเร่งด่วน</span><span id="viewTicketPriority" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">ผู้ดำเนินการ</span><span id="viewTicketTech" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">ค่าใช้จ่าย</span><span id="viewTicketCost" class="info-tile-val"></span></div>
+      <div class="info-tile"><span class="info-tile-label">วันที่ปิดงาน</span><span id="viewTicketCompleted" class="info-tile-val"></span></div>
+      <div class="info-tile col-span-full"><span class="info-tile-label">อาการเสีย</span><span id="viewTicketProblem" class="info-tile-val"></span></div>
+      <div class="info-tile col-span-full"><span class="info-tile-label">สาเหตุ / วิธีแก้ไข / บันทึก</span><span id="viewTicketNote" class="info-tile-val"></span></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" data-modal-close>ปิดหน้าต่าง</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Create Ticket from Admin -->
+<div id="createTicketModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="createTicketHeading">
+  <div class="modal-box modal-box-lg">
+    <div class="modal-header">
+      <h3 id="createTicketHeading" class="modal-title">เพิ่มใบงานซ่อมใหม่</h3>
+      <button type="button" class="icon-btn" data-modal-close aria-label="ปิด">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('admin.create_ticket_route') }}" class="form-grid" data-submit-lock>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label">ชื่อผู้แจ้ง <span class="req">*</span></label>
+        <input name="requesterName" required maxlength="120" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ช่องทางติดต่อ</label>
+        <input name="contact" maxlength="120" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หน่วยงาน / สาขา</label>
+        <input name="department" maxlength="120" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">สถานที่</label>
+        <input name="location" maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">อุปกรณ์ <span class="req">*</span></label>
+        <input name="device" required maxlength="150" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">รหัสอุปกรณ์</label>
+        <input name="assetId" list="adminAssetCodes" maxlength="60" class="form-control">
+        <datalist id="adminAssetCodes">
+          {% for a in asset_options %}
+            <option value="{{ a.asset_code }}">{{ a.name }}</option>
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">ความเร่งด่วน</label>
+        <select name="priority" class="form-control">
+          {% for pr in PRIORITIES %}
+            <option value="{{ pr }}">{{ pr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group col-span-full">
+        <label class="form-label">อาการเสีย <span class="req">*</span></label>
+        <textarea name="problem" rows="3" required maxlength="2000" class="form-control"></textarea>
+      </div>
+      <div class="modal-footer col-span-full">
+        <button type="button" class="btn btn-outline" data-modal-close>ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">สร้างใบงาน</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
