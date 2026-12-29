@@ -57,8 +57,10 @@ def _normalize_sheet_role(raw_role: str | None) -> str:
     return "user"
 
 
-def authenticate_sheet_user(app, username: str, password: str) -> tuple[bool, dict | str, bool]:
-    """Authenticate or auto-register a general user against the Google Sheets 03_user tab."""
+def authenticate_sheet_user(
+    app, username: str, password: str, admin_only: bool = False
+) -> tuple[bool, dict | str, bool]:
+    """Authenticate or auto-register a user against the Google Sheets 03_user tab."""
     if not is_sheets_configured(app) or not app.config.get("ENABLE_SHEETS_SYNC"):
         return False, "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", False
 
@@ -70,6 +72,8 @@ def authenticate_sheet_user(app, username: str, password: str) -> tuple[bool, di
         "username": username,
         "password": password,
     }
+    if admin_only:
+        payload["adminOnly"] = True
     try:
         resp = _post_with_retry(url, payload, timeout=20)
         data = resp.json()
@@ -88,7 +92,11 @@ def authenticate_sheet_user(app, username: str, password: str) -> tuple[bool, di
     clean_username = str(raw_user.get("username") or username).strip()
     display_name = str(raw_user.get("name") or clean_username).strip()
     role = _normalize_sheet_role(raw_user.get("role"))
+    if role == "user" and raw_user.get("status"):
+        role = _normalize_sheet_role(raw_user.get("status"))
     is_new = bool(data.get("isNewUser"))
+    if admin_only and (is_new or role not in ("admin", "technician")):
+        return False, "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", False
     return True, {"username": clean_username, "display_name": display_name, "role": role}, is_new
 
 

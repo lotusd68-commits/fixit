@@ -5,9 +5,16 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">จัดการผู้ใช้งาน (Admin &amp; ช่างไอที)</h1>
-    <p class="page-subtitle">แยกบัญชีผู้ใช้งานเพื่อกำหนดสิทธิ์และบันทึกประวัติการทำงานอย่างแม่นยำ</p>
+    <p class="page-subtitle">แยกบัญชีผู้ใช้งานเพื่อกำหนดสิทธิ์และบันทึกประวัติการทำงานอย่างแม่นยำ (รองรับแอดมินหลายคนใช้งานพร้อมกันได้)</p>
   </div>
   <button type="button" class="btn btn-primary" data-modal-open="createUserModal">+ เพิ่มบัญชีผู้ใช้</button>
+</div>
+
+<div class="alert alert-info mb-6">
+  <span>
+    <strong>การเพิ่มแอดมินหลายคนให้ใช้ได้ทั้งคอมและมือถือ (Vercel):</strong>
+    เพิ่มคอลัมน์ <code>role</code> ในแท็บ <code>03_user</code> บน Google Sheets แล้วใส่ค่า <code>admin</code> ให้แต่ละคนที่ต้องการ หรือกำหนดตัวแปร <code>ADMIN_ACCOUNTS</code> ใน Vercel (รูปแบบ <code>user2:รหัสผ่าน:ชื่อแสดง,user3:รหัสผ่าน:ชื่อแสดง</code>)
+  </span>
 </div>
 
 <div class="card">

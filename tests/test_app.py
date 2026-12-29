@@ -593,15 +593,92 @@ class ITRepairSystemTestCase(unittest.TestCase):
         )
         self.assertIn("รหัสผ่านไม่ถูกต้อง", r_bad.get_data(as_text=True))
 
-        # Verify wrong password for local 'admin' NEVER calls Apps Script 03_user
+        # Verify wrong password for local 'admin' calls Apps Script ONLY with adminOnly=True and never creates a user
         mock_post.reset_mock()
+        mock_post.return_value = bad_pw_resp
         r_admin_bad = self.client.post(
             "/login",
             data={"csrf_token": token2, "username": "admin", "password": "not-the-admin-password"},
             follow_redirects=True,
         )
-        self.assertFalse(mock_post.called)
+        self.assertTrue(mock_post.called)
+        self.assertTrue(mock_post.call_args.kwargs["json"].get("adminOnly"))
         self.assertIn("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", r_admin_bad.get_data(as_text=True))
+
+    @patch("services.sheets_sync.requests.post")
+    def test_multi_admin_simultaneous_sessions_and_vercel_ip_isolation(self, mock_post):
+        # Create an app with extra admins configured via ADMIN_ACCOUNTS (persists across Vercel cold starts)
+        extra_db = Path(self.tmpdir.name) / "multi_admin.db"
+        app2 = create_app(
+            {
+                "TESTING": True,
+                "IS_VERCEL": True,
+                "DATABASE_PATH": extra_db,
+                "SECRET_KEY": "b" * 64,
+                "ADMIN_USERNAME": "admin",
+                "ADMIN_PASSWORD": "AdminMain123!",
+                "ADMIN_ACCOUNTS": "admin2:SecondAdmin123!:แอดมินคนที่ 2,admin3:ThirdAdmin123!:แอดมินคนที่ 3",
+                "ENABLE_SHEETS_SYNC": True,
+                "APPS_SCRIPT_URL": "https://script.google.com/macros/s/fake-id/exec",
+                "API_SECRET": "fake-secret",
+            }
+        )
+        # 3 separate clients (e.g., PC + Phone 1 + Phone 2) logged in as 3 different admins simultaneously
+        c1 = app2.test_client()
+        c2 = app2.test_client()
+        c3 = app2.test_client()
+
+        def login_client(cl, uname, pw, x_ip):
+            g = cl.get("/login", headers={"X-Real-IP": x_ip})
+            tok = re.search(r'name="csrf_token"\s+value="([^"]+)"', g.get_data(as_text=True)).group(1)
+            return cl.post(
+                "/login",
+                data={"csrf_token": tok, "username": uname, "password": pw},
+                headers={"X-Real-IP": x_ip},
+                follow_redirects=True,
+            )
+
+        # Client 1: primary admin
+        r1 = login_client(c1, "admin", "AdminMain123!", "203.0.113.1")
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(c1.get("/admin/users").status_code, 200)
+
+        # Client 2: second env admin (admin2) simultaneously
+        r2 = login_client(c2, "admin2", "SecondAdmin123!", "203.0.113.2")
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(c2.get("/admin/tickets").status_code, 200)
+        self.assertEqual(c2.get("/admin/users").status_code, 200)
+
+        # Client 3: third admin authenticated via 03_user Google Sheet with role='admin' simultaneously
+        sheet_admin_resp = MagicMock()
+        sheet_admin_resp.raise_for_status.return_value = None
+        sheet_admin_resp.json.return_value = {
+            "success": True,
+            "isNewUser": False,
+            "user": {"username": "patiphan", "name": "ปฏิภาณ", "role": "admin"},
+        }
+        mock_post.return_value = sheet_admin_resp
+        r3 = login_client(c3, "patiphan", "SheetPass123", "203.0.113.3")
+        self.assertEqual(r3.status_code, 200)
+        self.assertEqual(c3.get("/admin/tickets").status_code, 200)
+        self.assertEqual(c3.get("/admin/users").status_code, 200)
+
+        # Verify Client 1 is STILL logged in simultaneously
+        self.assertEqual(c1.get("/admin/tickets").status_code, 200)
+
+        # Verify failed logins by one user on Vercel do NOT rate-limit another admin on another IP
+        bad_client = app2.test_client()
+        mock_post.return_value = MagicMock(
+            raise_for_status=MagicMock(return_value=None),
+            json=MagicMock(return_value={"success": False, "message": "wrong"}),
+        )
+        for _ in range(5):
+            login_client(bad_client, "admin", "WrongPass999", "198.51.100.99")
+        # admin3 on a different IP can still log in immediately
+        c4 = app2.test_client()
+        r4 = login_client(c4, "admin3", "ThirdAdmin123!", "203.0.113.4")
+        self.assertEqual(r4.status_code, 200)
+        self.assertEqual(c4.get("/admin/tickets").status_code, 200)
 
 
 if __name__ == "__main__":

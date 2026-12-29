@@ -62,7 +62,14 @@ rate_limiter = RateLimiter()
 
 
 def get_client_ip() -> str:
-    # Only trust direct remote_addr by default to prevent X-Forwarded-For spoofing
+    # On Vercel edge proxy, remote_addr is 127.0.0.1 for all visitors; read edge-verified IP header
+    if current_app.config.get("IS_VERCEL"):
+        real_ip = (request.headers.get("X-Real-IP") or "").strip()
+        if real_ip:
+            return real_ip
+        xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        if xff:
+            return xff
     return (request.remote_addr or "unknown").strip()
 
 

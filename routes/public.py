@@ -101,18 +101,18 @@ def login():
     next_url = request.args.get("next") or request.form.get("next") or ""
 
     if request.method == "POST":
-        ip = get_client_ip()
-        rate_key = f"login_fail:{ip}"
-        allowed, retry_after = rate_limiter.check_count(rate_key, max_requests=5, window_seconds=300)
-        if not allowed:
-            flash(f"เข้าสู่ระบบผิดพลาดหลายครั้งเกินไป กรุณารออีก {retry_after} วินาที", "error")
-            return render_template("public_login.html", next_url=next_url), 429
-
         username = (request.form.get("username") or "").strip()[:60]
         password = (request.form.get("password") or "")[:120]
         if not username or not password:
             flash("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน", "error")
             return render_template("public_login.html", next_url=next_url)
+
+        ip = get_client_ip()
+        rate_key = f"login_fail:{ip}:{username.lower()}"
+        allowed, retry_after = rate_limiter.check_count(rate_key, max_requests=5, window_seconds=300)
+        if not allowed:
+            flash(f"เข้าสู่ระบบผิดพลาดหลายครั้งเกินไป กรุณารออีก {retry_after} วินาที", "error")
+            return render_template("public_login.html", next_url=next_url), 429
 
         user = authenticate_user(username, password)
         if user:
@@ -139,14 +139,10 @@ def login():
                 return redirect(next_url)
             return redirect(url_for("admin.dashboard"))
 
-        # Never fall through to 03_user auto-registration for existing local staff accounts
-        if local_username_exists(username):
-            rate_limiter.record_only(rate_key, window_seconds=300)
-            flash("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "error")
-            return render_template("public_login.html", next_url=next_url)
-
+        # For existing local staff usernames, NEVER auto-register in 03_user (verify existing staff-only in 03_user)
+        is_local_staff = local_username_exists(username)
         ok_sheet, sheet_res, is_new_user = authenticate_sheet_user(
-            current_app._get_current_object(), username, password
+            current_app._get_current_object(), username, password, admin_only=is_local_staff
         )
         if ok_sheet:
             sheet_user = sheet_res  # type: ignore[assignment]
@@ -181,7 +177,7 @@ def login():
             return redirect(url_for("admin.dashboard"))
 
         rate_limiter.record_only(rate_key, window_seconds=300)
-        flash(str(sheet_res), "error")
+        flash("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" if is_local_staff else str(sheet_res), "error")
 
     return render_template("public_login.html", next_url=next_url)
 

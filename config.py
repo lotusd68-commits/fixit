@@ -109,10 +109,12 @@ class Config:
     PERMANENT_SESSION_LIFETIME = timedelta(hours=int(os.getenv("SESSION_HOURS") or "8"))
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024  # 2 MB max request body
 
-    # Initial bootstrap admin (used only when users table is empty)
+    # Initial bootstrap admin(s) (used when seeding SQLite / Vercel cold start)
     ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin").strip() or "admin"
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
     ADMIN_DISPLAY_NAME = os.getenv("ADMIN_DISPLAY_NAME", "ผู้ดูแลระบบ").strip() or "ผู้ดูแลระบบ"
+    # Optional extra admins: "admin2:Pass1234!:แอดมิน 2,admin3:Pass5678!:แอดมิน 3"
+    ADMIN_ACCOUNTS = os.getenv("ADMIN_ACCOUNTS", "").strip()
 
     # Optional Google Sheets Apps Script sync (auto-enabled when credentials are set unless explicitly false)
     APPS_SCRIPT_URL = os.getenv("APPS_SCRIPT_URL", "").strip()

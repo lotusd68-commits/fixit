@@ -79,6 +79,18 @@
         return;
       }
 
+      // Show / hide password button (helps prevent typos on mobile keyboards)
+      const pwToggleBtn = ev.target.closest("[data-toggle-password]");
+      if (pwToggleBtn) {
+        const input = document.getElementById(pwToggleBtn.getAttribute("data-toggle-password"));
+        if (input) {
+          const showing = input.type === "text";
+          input.type = showing ? "password" : "text";
+          pwToggleBtn.textContent = showing ? "แสดง" : "ซ่อน";
+        }
+        return;
+      }
+
       // Print button
       if (ev.target.closest("[data-print-page]")) {
         window.print();

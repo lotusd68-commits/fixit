@@ -129,14 +129,28 @@ def _resolve_writable_db_path(app) -> Path:
         return fallback
 
 
+def _parse_extra_admins(raw: str) -> list[tuple[str, str, str]]:
+    accounts: list[tuple[str, str, str]] = []
+    for entry in (raw or "").split(","):
+        item = entry.strip()
+        if not item or ":" not in item:
+            continue
+        parts = item.split(":")
+        uname = parts[0].strip()
+        pw = parts[1].strip() if len(parts) >= 2 else ""
+        display = parts[2].strip() if len(parts) >= 3 and parts[2].strip() else uname
+        if uname and pw:
+            accounts.append((uname, pw, display))
+    return accounts
+
+
 def _ensure_schema_and_seed(conn: sqlite3.Connection, app) -> None:
     has_users = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'"
     ).fetchone()
-    if has_users:
-        return
+    if not has_users:
+        conn.executescript(SCHEMA_SQL)
 
-    conn.executescript(SCHEMA_SQL)
     row = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
     if row["cnt"] == 0:
         username = app.config.get("ADMIN_USERNAME", "admin")
@@ -160,6 +174,27 @@ def _ensure_schema_and_seed(conn: sqlite3.Connection, app) -> None:
             (username, display_name, generate_password_hash(raw_password), must_change, now_iso()),
         )
         conn.commit()
+
+    # Seed any additional admins configured via ADMIN_ACCOUNTS env var (without overwriting existing users)
+    extra_admins = _parse_extra_admins(app.config.get("ADMIN_ACCOUNTS", ""))
+    if extra_admins:
+        changed = False
+        ts = now_iso()
+        for uname, pw, display in extra_admins:
+            exists = conn.execute(
+                "SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (uname,)
+            ).fetchone()
+            if not exists:
+                conn.execute(
+                    """
+                    INSERT INTO users (username, display_name, password_hash, role, is_active, must_change_password, created_at)
+                    VALUES (?, ?, ?, 'admin', 1, 0, ?)
+                    """,
+                    (uname, display, generate_password_hash(pw), ts),
+                )
+                changed = True
+        if changed:
+            conn.commit()
 
 
 def _open_connection(app) -> sqlite3.Connection:
