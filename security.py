@@ -117,6 +117,19 @@ def login_required(f):
     return decorated
 
 
+def staff_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not session.get("user_id"):
+            flash("กรุณาเข้าสู่ระบบก่อนใช้งานหน้านี้", "error")
+            return redirect(url_for("public.login", next=request.full_path.rstrip("?")))
+        if session.get("user_role") not in ("admin", "technician"):
+            flash("หน้านี้สำหรับผู้ดูแลระบบ (Admin) เท่านั้น", "error")
+            return redirect(url_for("admin.dashboard"))
+        return f(*args, **kwargs)
+    return decorated
+
+
 def admin_role_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):

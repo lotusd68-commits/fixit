@@ -29,7 +29,7 @@
 
       <div class="form-group">
         <label class="form-label" for="requesterName">ชื่อผู้แจ้ง <span class="req">*</span></label>
-        <input id="requesterName" name="requesterName" maxlength="120" required class="form-control" placeholder="ระบุชื่อ-นามสกุลผู้แจ้ง">
+        <input id="requesterName" name="requesterName" maxlength="120" required class="form-control" value="{{ session.get('display_name', '') if session.get('user_role') == 'user' else '' }}" placeholder="ระบุชื่อ-นามสกุลผู้แจ้ง">
       </div>
 
       <div class="form-group">

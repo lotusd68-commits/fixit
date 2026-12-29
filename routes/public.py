@@ -3,9 +3,9 @@ from config import PRIORITIES
 from database import log_activity, get_db
 from security import get_client_ip, is_safe_redirect_url, mask_contact, rate_limiter
 from services.asset_service import list_all_asset_options
-from services.sheets_sync import sync_ticket_to_sheets
+from services.sheets_sync import authenticate_sheet_user, sync_ticket_to_sheets
 from services.ticket_service import create_ticket, get_ticket_by_no, get_ticket_logs
-from services.user_service import authenticate_user
+from services.user_service import authenticate_user, local_username_exists
 
 public_bp = Blueprint("public", __name__)
 
@@ -108,16 +108,20 @@ def login():
             flash(f"เข้าสู่ระบบผิดพลาดหลายครั้งเกินไป กรุณารออีก {retry_after} วินาที", "error")
             return render_template("public_login.html", next_url=next_url), 429
 
-        username = (request.form.get("username") or "").strip()
-        password = request.form.get("password") or ""
-        user = authenticate_user(username, password)
+        username = (request.form.get("username") or "").strip()[:60]
+        password = (request.form.get("password") or "")[:120]
+        if not username or not password:
+            flash("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน", "error")
+            return render_template("public_login.html", next_url=next_url)
 
+        user = authenticate_user(username, password)
         if user:
             rate_limiter.reset(rate_key)
             # Prevent session fixation by clearing before assigning authenticated state
             session.clear()
             session.permanent = True
             session["user_id"] = user["id"]
+            session["auth_source"] = "local"
             session["username"] = user["username"]
             session["display_name"] = user["display_name"]
             session["user_role"] = user["role"]
@@ -135,8 +139,49 @@ def login():
                 return redirect(next_url)
             return redirect(url_for("admin.dashboard"))
 
+        # Never fall through to 03_user auto-registration for existing local staff accounts
+        if local_username_exists(username):
+            rate_limiter.record_only(rate_key, window_seconds=300)
+            flash("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "error")
+            return render_template("public_login.html", next_url=next_url)
+
+        ok_sheet, sheet_res, is_new_user = authenticate_sheet_user(
+            current_app._get_current_object(), username, password
+        )
+        if ok_sheet:
+            sheet_user = sheet_res  # type: ignore[assignment]
+            rate_limiter.reset(rate_key)
+            session.clear()
+            session.permanent = True
+            session["user_id"] = f"sheet:{sheet_user['username'].lower()}"
+            session["auth_source"] = "sheet"
+            session["username"] = sheet_user["username"]
+            session["display_name"] = sheet_user["display_name"]
+            session["user_role"] = sheet_user["role"]
+            session["must_change_password"] = False
+
+            db = get_db()
+            action_label = "สมัครและเข้าสู่ระบบ (03_user)" if is_new_user else "เข้าสู่ระบบ (03_user)"
+            log_activity(
+                sheet_user["username"],
+                action_label,
+                "auth",
+                sheet_user["username"],
+                f"บทบาท: {sheet_user['role']}",
+                ip,
+                db,
+            )
+            db.commit()
+
+            if is_new_user:
+                flash(f"ยินดีต้อนรับ {sheet_user['display_name']}! บันทึกบัญชีผู้ใช้ลงระบบเรียบร้อยแล้ว", "success")
+
+            if sheet_user["role"] in ("admin", "technician") and is_safe_redirect_url(next_url):
+                return redirect(next_url)
+            return redirect(url_for("admin.dashboard"))
+
         rate_limiter.record_only(rate_key, window_seconds=300)
-        flash("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "error")
+        flash(str(sheet_res), "error")
 
     return render_template("public_login.html", next_url=next_url)
 

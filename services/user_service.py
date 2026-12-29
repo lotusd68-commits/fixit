@@ -6,6 +6,15 @@ from security import validate_password_strength
 _DUMMY_HASH = generate_password_hash("dummy-timing-guard-password")
 
 
+def local_username_exists(username: str) -> bool:
+    clean_user = (username or "").strip()
+    if not clean_user:
+        return False
+    db = get_db()
+    row = db.execute("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (clean_user,)).fetchone()
+    return row is not None
+
+
 def authenticate_user(username: str, password: str):
     db = get_db()
     clean_user = (username or "").strip()

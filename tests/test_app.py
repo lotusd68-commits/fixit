@@ -524,6 +524,85 @@ class ITRepairSystemTestCase(unittest.TestCase):
         self.assertEqual(login_resp.status_code, 200)
         self.assertIn("ภาพรวมระบบแจ้งซ่อม", login_resp.get_data(as_text=True))
 
+    @patch("services.sheets_sync.requests.post")
+    def test_sheet_03_user_login_and_dashboard_only_rbac(self, mock_post):
+        self.app.config["ENABLE_SHEETS_SYNC"] = True
+
+        # 1) New general user registers/logs in via 03_user Apps Script
+        new_user_resp = MagicMock()
+        new_user_resp.raise_for_status.return_value = None
+        new_user_resp.json.return_value = {
+            "success": True,
+            "isNewUser": True,
+            "user": {"username": "somchai", "name": "somchai", "role": "user"},
+        }
+        mock_post.return_value = new_user_resp
+
+        token = self._get_csrf("/login")
+        r = self.client.post(
+            "/login",
+            data={"csrf_token": token, "username": "somchai", "password": "mypassword1"},
+            follow_redirects=True,
+        )
+        self.assertEqual(r.status_code, 200)
+        sent = mock_post.call_args.kwargs["json"]
+        self.assertEqual(sent["action"], "login")
+        self.assertEqual(sent["username"], "somchai")
+        self.assertEqual(sent["password"], "mypassword1")
+
+        dash_html = r.get_data(as_text=True)
+        self.assertIn("ภาพรวมระบบแจ้งซ่อม", dash_html)
+        self.assertIn("somchai", dash_html)
+        # Regular user must NOT see admin nav tabs or internal System Log
+        self.assertNotIn("/admin/tickets", dash_html)
+        self.assertNotIn("/admin/maintenance", dash_html)
+        self.assertNotIn("/admin/assets", dash_html)
+        self.assertNotIn("/admin/reports", dash_html)
+        self.assertNotIn("/admin/users", dash_html)
+        self.assertNotIn("กิจกรรมล่าสุดในระบบ", dash_html)
+
+        # Direct access to all admin-only routes must be blocked for role='user'
+        for restricted in [
+            "/admin/tickets",
+            "/admin/maintenance",
+            "/admin/assets",
+            "/admin/reports",
+            "/admin/users",
+            "/admin/account",
+        ]:
+            blocked = self.client.get(restricted, follow_redirects=False)
+            self.assertEqual(blocked.status_code, 302, f"Regular user should be blocked from {restricted}")
+            self.assertEqual(blocked.headers["Location"], "/admin/")
+
+        # Logout and verify wrong password for existing 03_user is rejected
+        logout_token = self._get_csrf("/admin")
+        self.client.post("/logout", data={"csrf_token": logout_token})
+
+        bad_pw_resp = MagicMock()
+        bad_pw_resp.raise_for_status.return_value = None
+        bad_pw_resp.json.return_value = {
+            "success": False,
+            "message": "รหัสผ่านไม่ถูกต้อง (ชื่อผู้ใช้นี้มีในระบบแล้ว)",
+        }
+        mock_post.return_value = bad_pw_resp
+        token2 = self._get_csrf("/login")
+        r_bad = self.client.post(
+            "/login",
+            data={"csrf_token": token2, "username": "somchai", "password": "wrongpw"},
+            follow_redirects=True,
+        )
+        self.assertIn("รหัสผ่านไม่ถูกต้อง", r_bad.get_data(as_text=True))
+
+        # Verify wrong password for local 'admin' NEVER calls Apps Script 03_user
+        mock_post.reset_mock()
+        r_admin_bad = self.client.post(
+            "/login",
+            data={"csrf_token": token2, "username": "admin", "password": "not-the-admin-password"},
+            follow_redirects=True,
+        )
+        self.assertFalse(mock_post.called)
+        self.assertIn("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", r_admin_bad.get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main()

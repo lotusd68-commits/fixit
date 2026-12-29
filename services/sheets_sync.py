@@ -48,6 +48,50 @@ def is_sheets_configured(app) -> bool:
     return bool(app.config.get("APPS_SCRIPT_URL") and app.config.get("API_SECRET"))
 
 
+def _normalize_sheet_role(raw_role: str | None) -> str:
+    val = str(raw_role or "").strip().lower()
+    if val in ("admin", "ผู้ดูแล", "ผู้ดูแลระบบ", "แอดมิน"):
+        return "admin"
+    if val in ("technician", "tech", "ช่าง", "ช่างไอที"):
+        return "technician"
+    return "user"
+
+
+def authenticate_sheet_user(app, username: str, password: str) -> tuple[bool, dict | str, bool]:
+    """Authenticate or auto-register a general user against the Google Sheets 03_user tab."""
+    if not is_sheets_configured(app) or not app.config.get("ENABLE_SHEETS_SYNC"):
+        return False, "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", False
+
+    url = app.config["APPS_SCRIPT_URL"]
+    secret = app.config["API_SECRET"]
+    payload = {
+        "secret": secret,
+        "action": "login",
+        "username": username,
+        "password": password,
+    }
+    try:
+        resp = _post_with_retry(url, payload, timeout=20)
+        data = resp.json()
+    except ValueError:
+        logger.warning("Google Sheets login returned non-JSON response")
+        return False, "ไม่สามารถตรวจสอบบัญชีกับ Google Sheets ได้ในขณะนี้", False
+    except Exception as exc:
+        logger.warning("Google Sheets login request failed (%s)", type(exc).__name__)
+        return False, "ไม่สามารถเชื่อมต่อฐานข้อมูลผู้ใช้ (Google Sheets) ได้ในขณะนี้", False
+
+    if not data.get("success"):
+        msg = str(data.get("message") or "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง").strip()
+        return False, msg, False
+
+    raw_user = data.get("user") or {}
+    clean_username = str(raw_user.get("username") or username).strip()
+    display_name = str(raw_user.get("name") or clean_username).strip()
+    role = _normalize_sheet_role(raw_user.get("role"))
+    is_new = bool(data.get("isNewUser"))
+    return True, {"username": clean_username, "display_name": display_name, "role": role}, is_new
+
+
 def hydrate_if_serverless_empty(app) -> None:
     """On Vercel cold starts (/tmp DB starts empty), auto-load tickets from Google Sheets once."""
     if not is_sheets_configured(app) or not app.config.get("ENABLE_SHEETS_SYNC"):

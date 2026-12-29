@@ -10,13 +10,19 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
-  {% set navs = [
-    ('dashboard', 'หน้าหลัก', 'admin.dashboard', 0, ''),
-    ('tickets', 'ข้อมูลงานซ่อม', 'admin.tickets', nav_open_tickets or 0, 'sky'),
-    ('maintenance', 'แผนบำรุงรักษา', 'admin.maintenance', nav_overdue_pm or 0, 'rose'),
-    ('assets', 'อุปกรณ์', 'admin.assets', 0, ''),
-    ('reports', 'รายงาน', 'admin.reports', 0, '')
-  ] %}
+  {% if is_staff %}
+    {% set navs = [
+      ('dashboard', 'หน้าหลัก', 'admin.dashboard', 0, ''),
+      ('tickets', 'ข้อมูลงานซ่อม', 'admin.tickets', nav_open_tickets or 0, 'sky'),
+      ('maintenance', 'แผนบำรุงรักษา', 'admin.maintenance', nav_overdue_pm or 0, 'rose'),
+      ('assets', 'อุปกรณ์', 'admin.assets', 0, ''),
+      ('reports', 'รายงาน', 'admin.reports', 0, '')
+    ] %}
+  {% else %}
+    {% set navs = [
+      ('dashboard', 'แดชบอร์ด', 'admin.dashboard', 0, '')
+    ] %}
+  {% endif %}
 
   <header class="topbar">
     <div class="container topbar-inner">
@@ -45,10 +51,20 @@
 
       <div class="topbar-actions desktop-only">
         <a href="{{ url_for('public.repair') }}" class="nav-link">หน้าแจ้งซ่อม</a>
-        <a href="{{ url_for('admin.account') }}" class="user-chip" title="ตั้งค่าบัญชีและรหัสผ่าน">
-          <span>{{ session.get('display_name') or session.get('username') }}</span>
-          <span class="role-tag">{{ session.get('user_role', 'tech') }}</span>
-        </a>
+        {% if not is_staff %}
+          <a href="{{ url_for('public.track') }}" class="nav-link">ติดตามสถานะ</a>
+        {% endif %}
+        {% if is_staff %}
+          <a href="{{ url_for('admin.account') }}" class="user-chip" title="ตั้งค่าบัญชีและรหัสผ่าน">
+            <span>{{ session.get('display_name') or session.get('username') }}</span>
+            <span class="role-tag">{{ session.get('user_role', 'tech') }}</span>
+          </a>
+        {% else %}
+          <span class="user-chip">
+            <span>{{ session.get('display_name') or session.get('username') }}</span>
+            <span class="role-tag">user</span>
+          </span>
+        {% endif %}
         <form method="post" action="{{ url_for('public.logout') }}" class="inline-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-sm btn-soft-danger">ออกจากระบบ</button>
@@ -81,9 +97,11 @@
           <span>จัดการผู้ใช้งาน</span>
         </a>
       {% endif %}
-      <a href="{{ url_for('admin.account') }}" class="nav-link {{ 'active' if active_nav == 'account' }}">
-        <span>เปลี่ยนรหัสผ่าน ({{ session.get('username') }})</span>
-      </a>
+      {% if is_staff %}
+        <a href="{{ url_for('admin.account') }}" class="nav-link {{ 'active' if active_nav == 'account' }}">
+          <span>เปลี่ยนรหัสผ่าน ({{ session.get('username') }})</span>
+        </a>
+      {% endif %}
       <a href="{{ url_for('public.repair') }}" class="nav-link">
         <span>ไปหน้าฟอร์มแจ้งซ่อม</span>
       </a>
